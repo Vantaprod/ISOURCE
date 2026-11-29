@@ -10,7 +10,8 @@ export function LayoutContent({ children, isDashboard }: { children: React.React
   // Hide header/footer on auth pages
   const isAuthPage = pathname === "/login" || pathname === "/register" || pathname === "/sign-in";
   const isAdminPage = pathname.startsWith("/admin");
-  const isVendorPage = pathname.startsWith("/vendor");`r`n  const isTrackPage = pathname.startsWith("/track");
+  const isVendorPage = pathname.startsWith("/vendor");
+  const isTrackPage = pathname.startsWith("/track");
   const hideChrome = isDashboard || isAuthPage || isAdminPage || isVendorPage || isTrackPage;
 
   return (
