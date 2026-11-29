@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session";
 
 export async function getVendorDeliveries() {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") throw new Error("Unauthorized");
+  if (!session || !session.userId) throw new Error("Unauthorized: Please log in.");
   const v = await prisma.vendor.findUnique({ where: { userId: session.userId } });
   if (!v) throw new Error("Vendor not found");
 
@@ -20,7 +20,7 @@ export async function getVendorDeliveries() {
 
 export async function markReadyForPickup(deliveryId: string) {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") throw new Error("Unauthorized");
+  if (!session || !session.userId) throw new Error("Unauthorized: Please log in.");
   const v = await prisma.vendor.findUnique({ where: { userId: session.userId } });
   if (!v) throw new Error("Vendor not found");
 

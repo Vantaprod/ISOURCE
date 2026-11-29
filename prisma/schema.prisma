@@ -1623,3 +1623,16 @@ model WholesalePriceTier {
   priceKobo Int
   createdAt DateTime @default(now())
 }
+model DeliveryRequest {
+  id             String   @id @default(cuid())
+  orderId        String
+  vendorId       String
+  pickupAddress  String
+  dropoffAddress String
+  minFeeKobo     Int
+  maxFeeKobo     Int
+  status         String   @default("BIDDING") // BIDDING, ACCEPTED, PICKED_UP, DELIVERED
+  riderId        String?
+  agreedFeeKobo  Int?
+  createdAt      DateTime @default(now())
+}
