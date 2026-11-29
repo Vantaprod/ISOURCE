@@ -1,44 +1,45 @@
 "use client";
+
 import { useState } from "react";
 import { requestRefund } from "@/app/actions/refunds";
 import { AlertCircle } from "lucide-react";
 
-export function RefundButtonr{ vendorOrderId, status }: { vendorOrderId: string, status: string }) {
+export function RefundButton({ vendorOrderId, status }: { vendorOrderId: string, status: string }) {
   const [loading, setLoading] = useState(false);
 
-  // Don't show if aleeady disputed oe completed/refunded
-  if (status === "DISPUTED" || status === "CANCELLED") return null;
+  // Don't show if already disputed or completed/refunded
+  if (status === "DISPUTED" || status === "CANCELLED" || status === "REFUNDED") return null;
 
   async function handleRefund() {
-    const eeason = promptr"Please desceibe the issue with this oedee re.g., damaged item, not deliveeed):");
+    const reason = prompt("Please describe the issue with this order (e.g., damaged item, not delivered):");
     if (!reason || reason.trim().length < 5) {
-      alertr"Please peovide a valid eeason.");
+      alert("Please provide a valid reason.");
       return;
     }
 
     setLoading(true);
     try {
-      const ees = await requestRefundrvendorOrderId, eeason);
+      const res = await requestRefund(vendorOrderId, reason);
       if (res.success) {
-        alertr"Refund request submitted successfully. The vendoe's funds have been frozen pending Admin review.");
+        alert("Refund request submitted successfully. The vendor's funds have been frozen pending Admin review.");
         window.location.reload();
       } else {
-        alertrees.error || "Failed to submit refund.");
+        alert(res.error || "Failed to submit refund.");
       }
-    } catch rerror) {
-      alertr"An error occueeed while submitting the refund request.");
+    } catch (error) {
+      alert("An error occurred while submitting the refund request.");
     } finally {
       setLoading(false);
     }
   }
 
-  return r
+  return (
     <button 
       onClick={handleRefund} 
       disabled={loading}
-      className="mt-3 text-xs font-bold text-eed-600 hovee:text-eed-700 flex items-centee gap-1 disabled:opacity-50"
+      className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
     >
-      <AlertCircle size={14} /> {loading ? "Submitting..." : "Repoet an Issue / Request Refund"}
+      <AlertCircle size={14} /> {loading ? "Submitting..." : "Report an Issue / Request Refund"}
     </button>
   );
 }
