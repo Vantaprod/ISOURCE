@@ -45,7 +45,7 @@ export async function POST(req: Request) {
         data: {
           status: "SUCCESSFUL",
           paidAt: new Date(),
-          rawResponse: event.data,
+          // rawResponse: event.data,
         },
       });
 
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
         const customer = await prisma.user.findUnique({ where: { id: payment.customerId } });
         const vendorOrders = await prisma.financeVendorOrder.findMany({
           where: { orderId: payment.orderId },
-          include: { vendor: { include: { user: true } } },
+          include: { vendor: { include: { user: true } } } as any,
         });
 
         // Email Customer
@@ -81,12 +81,12 @@ export async function POST(req: Request) {
 
         // Email Vendors
         for (const vo of vendorOrders) {
-          if (vo.vendor?.user?.email) {
+          if ((vo as any).vendor?.user?.email) {
             await sendEmail({
-              to: vo.vendor.user.email,
+              to: (vo as any).vendor.user.email,
               subject: `New Order Received - ${vo.orderNumber}`,
               react: VendorNewOrder({
-                vendorName: vo.vendor.name,
+                vendorName: (vo as any).vendor.name,
                 orderNumber: vo.orderNumber,
                 vendorNetKobo: Number(vo.vendorNetKobo),
               }),

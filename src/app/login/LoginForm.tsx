@@ -1,79 +1,150 @@
-"use client";
-import { useActionState, useState } from "react";
+﻿"use client";
 
-import { loginAction } from "@/app/actions/auth";
+import { useState } from "react";
 import Link from "next/link";
-import { LogIn, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, ArrowRight, ShieldCheck, TrendingUp, Zap, Eye, EyeOff } from "lucide-react";
 
-export function LoginForm() {
-  
-  const [state, formAction, isPending] = useActionState(loginAction, null);
+export default function LoginForm() {
+  const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setTimeout(() => setIsLoading(false), 1500);
+  };
 
   return (
-    <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden border border-border">
-      <div className="p-8">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-extrabold text-charcoal">Welcome Back</h1>
-          <p className="text-sm text-muted mt-2">Sign in to your Isource account</p>
+    <div className="min-h-screen flex">
+      {/* LEFT SIDE - FORM */}
+      <div className="flex-1 flex flex-col justify-center py-12 px-4 sm:px-6 lg:flex-none lg:px-20 xl:px-24 bg-white w-full lg:w-1/2">
+        <div className="mx-auto w-full max-w-sm lg:max-w-md">
+          
+          <div className="flex items-center gap-2 mb-10">
+            <div className="w-10 h-10 bg-[#f97316] rounded-lg flex items-center justify-center">
+              <span className="text-white font-bold text-xl">I</span>
+            </div>
+            <span className="text-2xl font-extrabold tracking-tight text-slate-900">
+              Isource <span className="text-[#f97316] font-semibold">Sellers</span>
+            </span>
+          </div>
+
+          <h2 className="text-3xl font-bold text-slate-900 tracking-tight">
+            Welcome Back
+          </h2>
+          <p className="mt-2 text-sm text-slate-500">
+            Sign in to your Isource account to manage your store.
+          </p>
+
+          <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <Mail className="h-5 w-5 text-slate-400" />
+                  </div>
+                  <input
+                    type="email"
+                    required
+                    className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f97316] focus:border-transparent transition-all sm:text-sm"
+                    placeholder="you@example.com"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-sm font-medium text-slate-700">Password</label>
+                  <a href="#" className="text-xs font-semibold text-[#f97316] hover:text-orange-700">Forgot?</a>
+                </div>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <Lock className="h-5 w-5 text-slate-400" />
+                  </div>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    className="block w-full pl-10 pr-10 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f97316] focus:border-transparent transition-all sm:text-sm"
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-[#f97316] hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#f97316] disabled:opacity-70 transition-all"
+            >
+              {isLoading ? "Signing in..." : "Sign In"}
+              {!isLoading && <ArrowRight className="ml-2 h-4 w-4" />}
+            </button>
+          </form>
+
+          <div className="mt-8 text-center text-sm text-slate-600">
+            Don't have an account?{" "}
+            <Link href="/register" className="font-semibold text-[#f97316] hover:text-orange-700">
+              Create one
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* RIGHT SIDE - PREMIUM VISUALS */}
+      <div className="hidden lg:flex lg:flex-1 relative bg-slate-900 overflow-hidden items-center justify-center">
+        <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0">
+          <div className="absolute -top-[20%] -right-[10%] w-[70%] h-[70%] rounded-full bg-orange-600/30 blur-[120px]"></div>
+          <div className="absolute bottom-[10%] -left-[10%] w-[60%] h-[60%] rounded-full bg-amber-500/20 blur-[100px]"></div>
         </div>
 
-        <form action={formAction} className="space-y-5">
-          {state?.error && (
-            <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm font-medium border border-red-100 text-center">
-              {state.error}
-            </div>
-          )}
+        <div className="relative z-10 w-full max-w-lg p-12">
+          <h1 className="text-4xl font-extrabold text-white leading-tight mb-4">
+            The marketplace built for your growth.
+          </h1>
+          <p className="text-lg text-slate-300 mb-10">
+            Join thousands of sellers scaling their business on Isource.
+          </p>
 
-          <div>
-            <label className="block text-sm font-bold text-charcoal mb-2">Email Address</label>
-            <input 
-              name="email" 
-              type="email" 
-              required 
-              className="w-full h-11 px-4 rounded-lg border border-border bg-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" 
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-sm font-bold text-charcoal">Password</label>
-              <Link href="#" className="text-xs font-bold text-primary hover:underline">Forgot?</Link>
+          <div className="space-y-4">
+            <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-xl p-5 flex items-start gap-4 transform transition hover:-translate-y-1 hover:bg-white/15">
+              <div className="p-3 bg-orange-500/20 rounded-lg text-orange-400">
+                <TrendingUp className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-white font-semibold">Scale Your Reach</h3>
+                <p className="text-sm text-slate-400 mt-1">Access a nationwide customer base actively searching for your products.</p>
+              </div>
             </div>
-            <div className="relative">
-              <input 
-                name="password" 
-                type={showPassword ? "text" : "password"} 
-                required 
-                className="w-full h-11 px-4 pr-12 rounded-lg border border-border bg-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" 
-                placeholder="••••••••"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-charcoal transition-colors"
-                tabIndex={-1}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+
+            <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-xl p-5 flex items-start gap-4 transform transition hover:-translate-y-1 hover:bg-white/15">
+              <div className="p-3 bg-emerald-500/20 rounded-lg text-emerald-400">
+                <Zap className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-white font-semibold">Fast & Secure Payouts</h3>
+                <p className="text-sm text-slate-400 mt-1">Track your earnings in real-time and receive settlements directly to your bank.</p>
+              </div>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-xl p-5 flex items-start gap-4 transform transition hover:-translate-y-1 hover:bg-white/15">
+              <div className="p-3 bg-blue-500/20 rounded-lg text-blue-400">
+                <ShieldCheck className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-white font-semibold">Dedicated Support</h3>
+                <p className="text-sm text-slate-400 mt-1">Our vendor success team is here to help you optimize and grow 24/7.</p>
+              </div>
             </div>
           </div>
-
-          <button 
-            disabled={isPending} 
-            type="submit" 
-            className="w-full h-11 bg-primary text-white font-bold rounded-lg hover:bg-primary-hover disabled:opacity-50 transition-colors flex items-center justify-center gap-2 mt-2"
-          >
-            {isPending ? "Signing In..." : <><LogIn size={18} /> Sign In</>}
-          </button>
-        </form>
-
-        <p className="text-center text-sm text-muted mt-6">
-          Don't have an account? <Link href="/register" className="font-bold text-primary hover:underline">Create one</Link>
-        </p>
+        </div>
       </div>
     </div>
   );

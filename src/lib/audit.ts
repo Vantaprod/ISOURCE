@@ -4,9 +4,9 @@ import { getSession } from "@/lib/session";
 interface AuditInput {
   action: string;
   entityType: string;
-  entityId: string;
-  vendorId: string;
-  metadata?: Record<string, unknown>;
+  entityId?: string;
+  vendorId?: string;
+  metadata?: Record<string, unknown> | null;
 }
 
 /**
@@ -26,7 +26,7 @@ export async function logAudit(input: AuditInput): Promise<void> {
         actorRole: session.role,
         action: input.action,
         entityType: input.entityType,
-        entityId: input.entityId,
+        entityId: input.entityId || "",
         vendorId: input.vendorId,
         metadata: (input.metadata as any) ?? null,
       },

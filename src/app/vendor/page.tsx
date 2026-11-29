@@ -1,179 +1,162 @@
-import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+﻿import Link from "next/link";
 import { getSession } from "@/lib/session";
-import { redirect } from "next/navigation";
-import {
-  TrendingUp,
-  Package,
-  ShoppingBag,
-  AlertCircle,
-  Plus,
-  ArrowRight,
-  ShieldCheck,
-  Star
+import { prisma } from "@/lib/prisma";
+import { formatNairaShort } from "@/lib/format";
+import { 
+  TrendingUp, 
+  ShoppingBag, 
+  Package, 
+  Eye, 
+  Plus, 
+  MoreHorizontal,
+  ChevronRight
 } from "lucide-react";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-function naira(kobo: number) {
-  return "₦" + (kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 0 });
-}
-
-export default async function VendorDashboard() {
+export default async function VendorDashboardPage() {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session?.userId) redirect("/login");
 
+  // 1. Fetch the actual vendor profile
   const vendor = await prisma.vendor.findUnique({
-    where: { userId: session.userId },
-    include: {
-      _count: { select: { products: true } }
-    }
+    where: { userId: session.userId }
   });
 
-  if (!vendor) redirect("/sell");
+  if (!vendor) redirect("/vendor/apply");
 
-  // In a real app, you would fetch actual revenue and order stats here
-  const totalSalesKobo = 0; 
-  const itemsSold = 0;
-  const pendingOrders = 0;
+  // 2. Fetch real stats from the database
+  const [totalOrders, activeProducts, revenueAgg] = await Promise.all([
+    prisma.financeVendorOrder.count({ where: { vendorId: vendor.id } }),
+    prisma.product.count({ where: { vendorId: vendor.id } }),
+    prisma.financeVendorOrder.aggregate({
+      where: { vendorId: vendor.id },
+      _sum: { subtotalKobo: true }
+    })
+  ]);
+
+  const revenue = revenueAgg._sum.subtotalKobo || BigInt(0);
+
+  const stats = [
+    { title: "Total Revenue", value: formatNairaShort(revenue), change: "+0%", icon: TrendingUp, color: "text-emerald-600", bg: "bg-emerald-100" },
+    { title: "Total Orders", value: totalOrders.toString(), change: "+0%", icon: ShoppingBag, color: "text-blue-600", bg: "bg-blue-100" },
+    { title: "Active Products", value: activeProducts.toString(), change: "+0", icon: Package, color: "text-orange-600", bg: "bg-orange-100" },
+    { title: "Store Views", value: "0", change: "+0%", icon: Eye, color: "text-purple-600", bg: "bg-purple-100" },
+  ];
+
+  // 3. Fetch real recent orders
+  const recentOrders = await prisma.financeVendorOrder.findMany({
+    where: { vendorId: vendor.id },
+    take: 5,
+    orderBy: { createdAt: 'desc' },
+    
+  });
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "PENDING": return "bg-amber-100 text-amber-700";
+      case "PROCESSING": return "bg-blue-100 text-blue-700";
+      case "SHIPPED": return "bg-indigo-100 text-indigo-700";
+      case "DELIVERED": return "bg-emerald-100 text-emerald-700";
+      default: return "bg-slate-100 text-slate-700";
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      {/* 1. Welcome Header & Alerts */}
-      <div>
-        <h1 className="text-2xl font-extrabold text-charcoal">
-          Welcome back, {vendor.name}!
-        </h1>
-        <p className="text-sm text-muted mt-1">Here is what is happening in your store today.</p>
-      </div>
-
-      {vendor.status === "PENDING" && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
-          <AlertCircle className="text-amber-600 mt-0.5" size={20} />
-          <div>
-            <h3 className="text-sm font-bold text-amber-800">Application Under Review</h3>
-            <p className="text-sm text-amber-700 mt-1">Your store is currently pending approval. You can set up your products, but you cannot sell until an admin approves your account.</p>
-          </div>
-        </div>
-      )}
-
-      {/* 2. Top Metric Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-border shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted uppercase">Total Revenue</p>
-            <TrendingUp className="text-green-500" size={18} />
-          </div>
-          <p className="text-2xl font-extrabold text-charcoal mt-2">{naira(totalSalesKobo)}</p>
-          <p className="text-xs text-muted mt-1">Last 7 days</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-border shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted uppercase">Items Sold</p>
-            <ShoppingBag className="text-primary" size={18} />
-          </div>
-          <p className="text-2xl font-extrabold text-charcoal mt-2">{itemsSold}</p>
-          <p className="text-xs text-muted mt-1">Last 7 days</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-border shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted uppercase">Active Products</p>
-            <Package className="text-blue-500" size={18} />
-          </div>
-          <p className="text-2xl font-extrabold text-charcoal mt-2">{vendor._count.products}</p>
-          <p className="text-xs text-muted mt-1">Live in your store</p>
-        </div>
-      </div>
-
-      {/* 3. Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="min-h-screen bg-slate-50 p-6 md:p-10">
+      <div className="max-w-7xl mx-auto space-y-8">
         
-        {/* Left Column (2 spans) */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Sales Overview Placeholder */}
-          <div className="bg-white border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-border flex items-center justify-between">
-              <h2 className="font-bold text-charcoal">Sales Overview</h2>
-              <select className="text-sm border border-border rounded-lg px-3 py-1 outline-none">
-                <option>Last 7 days</option>
-                <option>Last 30 days</option>
-              </select>
-            </div>
-            <div className="p-10 flex items-center justify-center h-64 bg-surface/50">
-              <p className="text-sm text-muted">No sales data yet. Share your store link to get your first sale!</p>
-            </div>
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Dashboard Overview</h1>
+            <p className="text-slate-500 mt-1">Welcome back! Here is what is happening with your store today.</p>
           </div>
-
-          {/* Recent Orders Table */}
-          <div className="bg-white border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-border flex items-center justify-between">
-              <h2 className="font-bold text-charcoal">Recent Orders</h2>
-              <Link href="/vendor/orders" className="text-xs font-bold text-primary hover:underline">View All</Link>
-            </div>
-            <div className="p-10 text-center">
-              <p className="text-sm text-muted">You have no pending orders right now.</p>
-            </div>
+          <div className="flex items-center gap-3">
+            <Link 
+              href={`/vendor/store/${vendor.slug}`} 
+              className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
+            >
+              View Store
+            </Link>
+            <Link 
+              href="/vendor/products/new" 
+              className="px-4 py-2 bg-[#f97316] rounded-lg text-sm font-medium text-white hover:bg-orange-600 transition-colors shadow-sm flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" /> Add Product
+            </Link>
           </div>
         </div>
 
-        {/* Right Column (1 span) */}
-        <div className="space-y-6">
-          
-          {/* Store Health (Seller Score) */}
-          <div className="bg-white border border-border rounded-xl shadow-sm p-5">
-            <h2 className="font-bold text-charcoal mb-4">Store Health</h2>
-            <div className="space-y-4">
-              <div>
-                <div className="flex justify-between text-xs font-semibold mb-1">
-                  <span className="text-charcoal flex items-center gap-1"><ShieldCheck size={14}/> Fulfillment Rate</span>
-                  <span className="text-green-600">100%</span>
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {stats.map((stat, i) => (
+            <div key={i} className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+              <div className="flex items-center justify-between">
+                <div className={`p-3 rounded-xl ${stat.bg} ${stat.color}`}>
+                  <stat.icon className="h-6 w-6" />
                 </div>
-                <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
-                  <div className="h-full bg-green-500 w-full"></div>
-                </div>
+                <span className="text-sm font-semibold text-slate-400 px-2 py-1 rounded-md">
+                  {stat.change}
+                </span>
               </div>
-              
-              <div>
-                <div className="flex justify-between text-xs font-semibold mb-1">
-                  <span className="text-charcoal flex items-center gap-1"><Star size={14}/> Customer Rating</span>
-                  <span className="text-muted">New</span>
-                </div>
-                <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
-                  <div className="h-full bg-surface w-0"></div>
-                </div>
+              <div className="mt-4">
+                <h3 className="text-slate-500 text-sm font-medium">{stat.title}</h3>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{stat.value}</p>
               </div>
             </div>
-          </div>
-
-          {/* Quick Actions */}
-          <div className="bg-white border border-border rounded-xl shadow-sm p-5">
-            <h2 className="font-bold text-charcoal mb-4">Quick Actions</h2>
-            <div className="space-y-2">
-              <Link href="/vendor/products/new" className="flex items-center justify-between p-3 rounded-lg border border-border hover:border-primary hover:bg-surface transition-colors group">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                    <Plus size={16} />
-                  </div>
-                  <span className="text-sm font-bold text-charcoal">Add New Product</span>
-                </div>
-                <ArrowRight size={16} className="text-muted group-hover:text-primary transition-colors" />
-              </Link>
-              
-              <Link href="/vendor/orders" className="flex items-center justify-between p-3 rounded-lg border border-border hover:border-primary hover:bg-surface transition-colors group">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
-                    <ShoppingBag size={16} />
-                  </div>
-                  <span className="text-sm font-bold text-charcoal">Manage Orders</span>
-                </div>
-                <ArrowRight size={16} className="text-muted group-hover:text-primary transition-colors" />
-              </Link>
-            </div>
-          </div>
-
+          ))}
         </div>
+
+        {/* Recent Orders Table */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="p-6 border-b border-slate-200 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-900">Recent Orders</h2>
+            <Link href="/vendor/orders" className="text-sm font-semibold text-[#f97316] hover:text-orange-700 flex items-center gap-1">
+              View All <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            {recentOrders.length === 0 ? (
+              <div className="p-10 text-center text-slate-500">
+                No orders yet. Share your store to start selling!
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                    <th className="px-6 py-4 font-semibold">Order ID</th>
+                    <th className="px-6 py-4 font-semibold">Customer</th>
+                    <th className="px-6 py-4 font-semibold">Date</th>
+                    <th className="px-6 py-4 font-semibold">Amount</th>
+                    <th className="px-6 py-4 font-semibold">Status</th>
+                    <th className="px-6 py-4 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recentOrders.map((order) => (
+                    <tr key={order.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4 font-medium text-slate-900">{order.orderNumber}</td>
+                      <td className="px-6 py-4 text-slate-600">{(order as any).customerName || "Customer"}</td>
+                      <td className="px-6 py-4 text-slate-500 text-sm">{new Date(order.createdAt).toLocaleDateString()}</td>
+                      <td className="px-6 py-4 font-semibold text-slate-900">{formatNairaShort(order.subtotalKobo)}</td>
+                      <td className="px-6 py-4">
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${getStatusColor(order.status)}`}>
+                          {order.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <button className="text-slate-400 hover:text-slate-600 p-1">
+                          <MoreHorizontal className="h-5 w-5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+
       </div>
     </div>
   );

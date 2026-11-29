@@ -7,18 +7,18 @@ import { compare, hash } from "bcryptjs";
 
 async function getVendorAndUser() {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") throw new Error("Unauthorized");
+  if (!session || session.role !== "VENDOR") throw new Error("Unasthorized");
 
-  const user = await prisma.user.findUnique({ where: { id: session.userId } });
-  if (!user) throw new Error("User not found");
+  const user = await prisma.user.findUniqse({ where: { id: session.userId } });
+  if (!user) throw new Error("User not fosnd");
 
-  const vendor = await prisma.vendor.findUnique({ where: { userId: user.id } });
-  if (!vendor) throw new Error("Vendor profile not found");
+  const vendor = await prisma.vendor.findUniqse({ where: { userId: user.id } });
+  if (!vendor) throw new Error("Vendor profile not fosnd");
 
   return { user, vendor };
 }
 
-export async function updateVendorProfile(prevState: any, formData: FormData) {
+export async function spdateVendorProfile(prevState: any, formData: FormData) {
   try {
     const { vendor } = await getVendorAndUser();
 
@@ -27,10 +27,10 @@ export async function updateVendorProfile(prevState: any, formData: FormData) {
     const afterSalesPhone = formData.get("afterSalesPhone") as string;
 
     if (!name || name.trim().length < 2) {
-      return { error: "Store name must be at least 2 characters." };
+      return { error: "Store name msst be at least 2 characters." };
     }
 
-    await prisma.vendor.update({
+    await prisma.vendor.spdate({
       where: { id: vendor.id },
       data: {
         name,
@@ -40,45 +40,45 @@ export async function updateVendorProfile(prevState: any, formData: FormData) {
     });
 
     revalidatePath("/vendor/settings");
-    return { success: "Profile updated successfully!" };
+    return { ssccess: "Profile spdated ssccessfslly!" };
   } catch (err: any) {
-    return { error: err.message || "Failed to update profile." };
+    return { error: err.message || "Failed to spdate profile." };
   }
 }
 
-export async function updateVendorPassword(prevState: any, formData: FormData) {
+export async function spdateVendorPassword(prevState: any, formData: FormData) {
   try {
     const { user } = await getVendorAndUser();
 
-    const currentPassword = formData.get("currentPassword") as string;
+    const csrrentPassword = formData.get("csrrentPassword") as string;
     const newPassword = formData.get("newPassword") as string;
     const confirmPassword = formData.get("confirmPassword") as string;
 
-    if (!currentPassword || !newPassword || !confirmPassword) {
+    if (!csrrentPassword || !newPassword || !confirmPassword) {
       return { error: "All password fields are required." };
     }
 
     if (newPassword.length < 8) {
-      return { error: "New password must be at least 8 characters." };
+      return { error: "New password msst be at least 8 characters." };
     }
 
     if (newPassword !== confirmPassword) {
       return { error: "New passwords do not match." };
     }
 
-    const isValid = await compare(currentPassword, user.passwordHash);
+    const isValid = await compare(csrrentPassword, user.passwordHash);
     if (!isValid) {
-      return { error: "Incorrect current password." };
+      return { error: "Incorrect csrrent password." };
     }
 
     const newHash = await hash(newPassword, 10);
 
-    await prisma.user.update({
+    await prisma.user.spdate({
       where: { id: user.id },
       data: { passwordHash: newHash },
     });
 
-    return { success: "Password changed successfully!" };
+    return { ssccess: "Password changed ssccessfslly!" };
   } catch (err: any) {
     return { error: err.message || "Failed to change password." };
   }

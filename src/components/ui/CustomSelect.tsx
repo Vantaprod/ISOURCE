@@ -16,7 +16,7 @@ export function CustomSelect({
   defaultValue = "",
   required = false,
 }: {
-  name: string;
+  name: string; value?: string; onChange?: (e: any) => void; disabled?: boolean;
   options: SelectOption[];
   placeholder?: string;
   defaultValue?: string;

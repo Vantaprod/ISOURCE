@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
@@ -98,7 +98,7 @@ export function Header({ user }: { user: SessionPayload | null }) {
                   <button className="text-charcoal/70 hover:text-primary"><Settings size={20} /></button>
                   <div className="border-l border-border pl-4 flex items-center gap-2">
                     <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xs">GO</div>
-                    <div className="hidden lg:block"><p className="text-xs font-bold text-charcoal">Grace Okafar</p><p className="text-[10px] text-muted">Super Admin</p></div>
+                    <div className="hidden lg:block"><p className="text-xs font-bold text-charcoal">{user?.name || "Admin"}</p><p className="text-[10px] text-muted">Super Admin</p></div>
                     <ChevronDown size={14} className="text-muted" />
                   </div>
                 </div>

@@ -20,7 +20,7 @@ export async function markVendorOrderDelivered(vendorOrderId: string, trackingNu
   // 1. Update order + delivery status
   await prisma.$transaction([
     prisma.financeVendorOrder.update({
-      where: { id: vendorOrderId },
+      where: { id: vendorOrder.id },
       data: { status: "DELIVERED", deliveredAt: new Date() },
     }),
     prisma.financeDelivery.upsert({
@@ -57,12 +57,12 @@ export async function markVendorOrderDelivered(vendorOrderId: string, trackingNu
   // Notify the customer that their order was delivered
     try {
       const vendorOrder = await prisma.financeVendorOrder.findUnique({
-        where: { id: vendorOrderId },
-        include: { order: true },
+        where: { id: vendorOrder.id },
+        include: { order: true } as any,
       });
-      if (vendorOrder?.order?.userId) {
+      if ((vendorOrder as any)?.order?.userId) {
         await notify({
-          userId: vendorOrder.order.userId,
+          userId: (vendorOrder as any).order.userId,
           title: "Order Delivered 📦",
           message: `Your order ${vendorOrder.orderNumber} has been delivered. Please confirm receipt in your account.`,
           type: "ORDER",
@@ -103,12 +103,12 @@ export async function updateItemFulfillment(itemId: string, newStatus: string) {
   // Notify the customer that their order was delivered
     try {
       const vendorOrder = await prisma.financeVendorOrder.findUnique({
-        where: { id: vendorOrderId },
-        include: { order: true },
+        where: { id: vendorOrder.id },
+        include: { order: true } as any,
       });
-      if (vendorOrder?.order?.userId) {
+      if ((vendorOrder as any)?.order?.userId) {
         await notify({
-          userId: vendorOrder.order.userId,
+          userId: (vendorOrder as any).order.userId,
           title: "Order Delivered 📦",
           message: `Your order ${vendorOrder.orderNumber} has been delivered. Please confirm receipt in your account.`,
           type: "ORDER",

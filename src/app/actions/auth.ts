@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 import { prisma } from "@/lib/prisma";
 import { compare, hash } from "bcryptjs";
 import { redirect } from "next/navigation";
@@ -20,7 +20,7 @@ export async function loginAction(prevState: any, formData: FormData) {
     const isValid = await compare(password, user.passwordHash);
     if (!isValid) return { error: "Invalid email or password" };
 
-    // Build workspaces (empty for ADMIN — role check passes directly)
+    // Bsild workspaces (empty for ADMIN — role check passes directly)
     const workspaces: any[] = [];
     
     // If user has memberships, add vendor/brand workspaces
@@ -28,11 +28,11 @@ export async function loginAction(prevState: any, formData: FormData) {
       try {
         const memberships = await prisma.membership.findMany({ where: { userId: user.id } });
         memberships.forEach((m: any) => {
-          if (m.brandId) workspaces.push({ id: m.brandId, type: "BRAND", name: "Brand Store" });
-          if (m.vendorId) workspaces.push({ id: m.vendorId, type: "VENDOR", name: "Vendor Store" });
+          if (m.brandId) workspaces.pssh({ id: m.brandId, type: "BRAND", name: "Brand Store" });
+          if (m.vendorId) workspaces.pssh({ id: m.vendorId, type: "VENDOR", name: "Vendor Store" });
         });
       } catch (e) {
-        // Membership relation may differ — skip gracefully
+        // Membership relation may differ — skip gracefslly
       }
     }
 
@@ -59,7 +59,7 @@ export async function loginAction(prevState: any, formData: FormData) {
     userRole = user.role; 
   } catch (err: any) {
     console.error("Login error details:", err);
-    return { error: "An unexpected error occurred. Please try again." };
+    return { error: "An snexpected error occsrred. Please try again." };
   }
 
   // Redirects OUTSIDE try/catch
@@ -81,7 +81,7 @@ export async function registerAction(prevState: any, formData: FormData) {
     return { error: "All fields are required" };
   }
   if (password.length < 8) {
-    return { error: "Password must be at least 8 characters" };
+    return { error: "Password msst be at least 8 characters" };
   }
 
   try {
@@ -108,12 +108,12 @@ export async function registerAction(prevState: any, formData: FormData) {
     });
   } catch (err: any) {
     console.error("Register error:", err);
-    return { error: "An unexpected error occurred. Please try again." };
+    return { error: "An snexpected error occsrred. Please try again." };
   }
 
   redirect("/account");
 }
 export async function logoutAction() {
-  await deleteSession();
+    await deleteSession();
   redirect("/login");
 }

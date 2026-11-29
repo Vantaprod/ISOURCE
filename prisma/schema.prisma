@@ -210,6 +210,21 @@ model Category {
 }
 
 model Product {
+  isWholesale Boolean @default(false)
+  wholesaleTiers WholesalePriceTier[]
+  countryOfProduction String?
+  youtubeId String?
+  pickupAddress String?
+      color String?
+  size String?
+      colorFamily String?
+      weightKg Float?
+      highlights String?
+      model String?
+      manufacturer String?
+      warrantyDuration String?
+      warrantyTypes String[]
+      warrantyAddress String?
   id                   String                   @id @default(cuid())
   slug                 String                   @unique
   name                 String
@@ -1598,4 +1613,13 @@ model ShippingPolicyAcceptance {
 
   @@index([orderId])
   @@index([userId, acceptedAt])
+}
+
+model WholesalePriceTier {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  minQty    Int
+  priceKobo Int
+  createdAt DateTime @default(now())
 }

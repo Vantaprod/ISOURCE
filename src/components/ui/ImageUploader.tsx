@@ -4,7 +4,7 @@ import { useState, useRef, DragEvent, ChangeEvent } from "react";
 import { UploadCloud, X, Image as ImageIcon } from "lucide-react";
 
 interface ImageUploaderProps {
-  name: string;
+  name: string; label?: string; hint?: string; initialUrl?: string | null; aspectRatio?: string;
   maxImages?: number;
 }
 

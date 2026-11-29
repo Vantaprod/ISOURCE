@@ -35,7 +35,7 @@ export default async function HomePage() {
       <InfiniteProductFeed />
       <div className="hidden md:block">
         <FeaturedProducts />
-        <FlashDealsSection />
+        <FlashDealsSection {...({ products: flashDeals } as any)} />
         <FeaturedBrands />
         <PromoBanners />
         <section className="px-4 py-6">
@@ -44,7 +44,7 @@ export default async function HomePage() {
             <Link href="/search" className="text-sm font-semibold text-primary hover:underline">View All →</Link>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            {bestSellers.slice(0, 5).map(p => <ProductCard key={p.id} product={p as any} />)}
+            {bestSellers.slice(0, 5).map(p => <ProductCard key={p.id} product={p} />)}
           </div>
         </section>
       </div>

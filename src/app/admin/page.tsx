@@ -1,4 +1,4 @@
-import { TrafficStats } from "@/components/admin/TrafficStats";
+﻿import { TrafficStats } from "@/components/admin/TrafficStats";
 import { VendorStats } from "@/components/admin/VendorStats";
 export const dynamic = "force-dynamic";
 
@@ -7,7 +7,11 @@ import { Users, Store, Clock, ShieldCheck, Package, ShoppingBag, DollarSign, Wal
 import { prisma } from "@/lib/prisma";
 import { formatNairaShort } from "@/lib/format";
 
+import { getSession } from "@/lib/session";
 export default async function AdminDashboard() {
+  const session = await getSession();
+  const userName = session?.name || session?.email?.split('@')[0] || 'Admin';
+
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
@@ -104,7 +108,7 @@ export default async function AdminDashboard() {
       <div className="grid lg:grid-cols-[1fr_300px] gap-4">
         <div className="rounded-2xl bg-gradient-to-r from-[#FDF6ED] to-[#F4F5F7] p-6 md:p-8 flex flex-col justify-center relative overflow-hidden border border-border">
           <div className="relative z-10">
-            <h1 className="text-2xl md:text-3xl font-extrabold text-charcoal">Welcome back, Admin!</h1>
+            <h1 className="text-2xl md:text-3xl font-extrabold text-charcoal">Welcome back, {userName}!</h1>
             <p className="text-sm text-muted mt-1">{"Here's what's happening across the Isource marketplace today."}</p>
           </div>
         </div>
