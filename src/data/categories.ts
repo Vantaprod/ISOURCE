@@ -1,5 +1,4 @@
 import type { Category } from "@/types/catalog";
-
 export const CATEGORIES: Category[] = [
   { slug: "solar-power", name: "Solar & Power", shortName: "Solar & Power", description: "Inverters, batteries, panels and power backup.", icon: "Sun" },
   { slug: "electronics", name: "Electronics", shortName: "Electronics", description: "TVs, audio, gadgets and everyday tech.", icon: "Tv" },
@@ -9,9 +8,7 @@ export const CATEGORIES: Category[] = [
   { slug: "automotive", name: "Automotive", shortName: "Automotive", description: "Car care, tools and driving accessories.", icon: "Car" },
   { slug: "fashion", name: "Fashion", shortName: "Fashion", description: "Clothing, footwear and accessories.", icon: "Shirt" },
   { slug: "groceries", name: "Groceries", shortName: "Groceries", description: "Pantry staples, snacks and household food.", icon: "ShoppingBasket" },
-  { slug: "beauty-personal-care", name: "Beauty & Personal Care", shortName: "Beauty & Personal Care", description: "Skincare, grooming and personal care.", icon: "Sparkles" },
 ];
-
 export function getCategory(slug: string): Category | undefined {
   return CATEGORIES.find((c) => c.slug === slug);
 }

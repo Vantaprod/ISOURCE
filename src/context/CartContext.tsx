@@ -42,6 +42,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [lines, ready]);
 
+  // The badge must show the TOTAL quantity of all items (e.g., 7)
   const itemCount = lines.reduce((sum, line) => sum + line.qty, 0);
 
   const add = (productId: string, qty = 1, variantId?: string) => {

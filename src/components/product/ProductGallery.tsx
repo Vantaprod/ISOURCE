@@ -1,58 +1,44 @@
 "use client";
+
 import { useState } from "react";
-import Image from "next/image";
-import { ImageIcon } from "lucide-react";
 
-export function ProductGallery({ images, productName }: { images: string[], productName: string }) {
-  const [activeImg, setActiveImg] = useState(0);
+export function ProductGallery({ images, productName }: { images: any[], productName: string }) {
+  // Ensure we always have an array of strings
+  const imageList = images && images.length > 0 
+    ? images.map(img => typeof img === 'string' ? img : img?.url || "/images/placeholder.svg")
+    : ["/images/placeholder.svg"];
   
-  // Ensure we always have an array
-  const safeImages = images && images.length > 0 ? images : ["/images/placeholder.svg"];
-
-  // Pad the array so we always have at least 6 slots visually
-  const displayCount = Math.max(6, safeImages.length);
-  const paddedImages = Array.from({ length: displayCount }, (_, i) => safeImages[i] || null);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   return (
-    <div className="w-full flex flex-col gap-4">
-      {/* 1. Main Image */}
-      <div className="relative aspect-square w-full bg-white md:rounded-2xl md:border md:border-border md:overflow-hidden shadow-sm">
-        <Image
-          src={safeImages[activeImg]}
-          alt={productName}
-          fill
-          className="object-contain p-4"
-          priority
+    <div className="space-y-4">
+      {/* Main Image - Using standard <img> to completely bypass Next.js caching */}
+      <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
+        <img 
+          key={activeIndex} // Forces React to create a new DOM element, instantly showing the new image
+          src={imageList[activeIndex]} 
+          alt={productName} 
+          className="w-full h-full object-contain animate-in fade-in duration-200" 
         />
       </div>
 
-      {/* 2. Thumbnails */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
-        {paddedImages.map((img, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => {
-              if (img) {
-                setActiveImg(i);
-                console.log("Clicked image", i);
-              }
-            }}
-            className={`relative h-16 w-16 md:h-20 md:w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all flex items-center justify-center bg-surface cursor-pointer ${
-              activeImg === i && img ? "border-primary ring-2 ring-primary/20" : "border-border/50 opacity-70 hover:opacity-100"
-            }`}
-          >
-            {img ? (
-              <Image src={img} alt={`${productName} - ${i+1}`} fill className="object-cover" />
-            ) : (
-              <div className="flex flex-col items-center text-muted">
-                <ImageIcon size={16} />
-                <span className="text-[8px] mt-1">Empty</span>
-              </div>
-            )}
-          </button>
-        ))}
-      </div>
+      {/* Thumbnails */}
+      {imageList.length > 1 && (
+        <div className="flex gap-3 overflow-x-auto pb-2">
+          {imageList.map((imgUrl, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setActiveIndex(idx)}
+              className={`relative w-20 h-20 rounded-lg overflow-hidden border-2 shrink-0 transition-all ${
+                activeIndex === idx ? "border-[#f97316]" : "border-transparent hover:border-slate-300 opacity-70 hover:opacity-100"
+              }`}
+            >
+              <img src={imgUrl} alt={`thumb-${idx}`} className="w-full h-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
