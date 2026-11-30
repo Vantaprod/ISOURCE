@@ -32,7 +32,7 @@ export function ProductCard({ product }: { product: ProductWithVendor }) {
     <div className="group flex flex-col rounded-lg border border-border bg-white overflow-hidden hover:shadow-md hover:border-primary/50 transition-all">
       <div className="relative">
         <Link href={`/product/${product.slug}`} className="relative block aspect-square bg-surface p-4">
-          <Image src={product.images[0]} alt={product.name} fill sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw" className="object-contain transition-transform group-hover:scale-105" />
+          <Image src={(product.images[0] as any)?.url || product.images[0] || "/images/placeholder.svg"} alt={product.name} fill sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw" className="object-contain transition-transform group-hover:scale-105" />
           
           <div className="absolute top-2 left-2 flex flex-col gap-1">
             {campaign && (

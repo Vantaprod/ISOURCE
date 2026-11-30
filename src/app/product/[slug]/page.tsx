@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { ProductGallery } from "@/components/product/ProductGallery";
-import { ProductOptions } from "@/components/product/ProductOptions";
+import { AddToCart } from "./AddToCart";
 import { ReviewHighlights } from "@/components/product/ReviewHighlights";
 import { ProductCard } from "@/components/product/ProductCard";
 import { formatNairaShort } from "@/lib/format";
@@ -45,7 +45,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const imageUrls = product.images.map((img) => img.url);
   const discount = product.originalPriceKobo 
     ? Math.round(((product.originalPriceKobo - product.priceKobo) / product.originalPriceKobo) * 100) : 0;
-  const mappedVariants = product.variants.map(v => ({ name: v.name, value: v.value }));
+
 
   return (
     <div className="w-full max-w-[1440px] mx-auto bg-surface/30 pb-20 overflow-x-hidden">
@@ -113,7 +113,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </ul>
           </div>
 
-          <ProductOptions variants={mappedVariants} />
+
 
           <div className="bg-surface rounded-xl border border-border p-4 space-y-3 w-full">
             <div className="flex flex-wrap items-center gap-3 pb-3 border-b border-border/50">
@@ -169,9 +169,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
 
           <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-border md:static md:bg-transparent md:border-none md:p-0 z-50 pt-4">
-            <button className="w-full h-12 rounded-lg bg-primary text-white font-bold hover:bg-primary-hover transition-colors flex items-center justify-center gap-2 shadow-sm">
-              <ShoppingCart size={18} /> Add to Cart
-            </button>
+            <AddToCart
+              productId={product.id}
+              disabled={product.stock <= 0}
+              variants={product.variants.map((v) => ({
+                id: v.id,
+                label: v.label,
+                sku: v.sku,
+                stock: v.stock,
+                priceKobo: v.priceKobo,
+              }))}
+            />
           </div>
         </div>
       </div>

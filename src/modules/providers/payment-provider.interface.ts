@@ -1,9 +1,10 @@
-export interface InitializePaymentRequest {
+﻿export interface InitializePaymentRequest {
   amountKobo: bigint;
   customerName: string;
   customerEmail: string;
   reference: string;
   description: string;
+  callbackUrl: string;
 }
 
 export interface PaymentInitialization {

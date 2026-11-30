@@ -1,4 +1,4 @@
-import { MarketplacePaymentProvider, InitializePaymentRequest, PaymentInitialization, VerifiedPayment } from "../payment-provider.interface";
+﻿import { MarketplacePaymentProvider, InitializePaymentRequest, PaymentInitialization, VerifiedPayment } from "../payment-provider.interface";
 
 export class PaystackProvider implements MarketplacePaymentProvider {
   private secretKey = process.env.PAYSTACK_SECRET_KEY!;
@@ -15,6 +15,7 @@ export class PaystackProvider implements MarketplacePaymentProvider {
         email: req.customerEmail,
         amount: Number(req.amountKobo), // Paystack accepts Kobo directly
         reference: req.reference,
+        callback_url: req.callbackUrl,
         metadata: {
           customerName: req.customerName,
           description: req.description,
