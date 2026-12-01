@@ -1,129 +1,111 @@
 "use server";
+
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { calculateCommission } from "@/modules/commissions/commission.service";
-import { getShippingQuote } from "@/app/actions/shipping";
-import { createHash } from "node:crypto";
+import { redirect } from "next/navigation";
 
-interface CartItemInput {
-  productId: string;
-  quantity: number;
-  unitPriceKobo: number;
-}
-
-export async function createCheckout(
-  items: CartItemInput[],
-  customerState: string,
-  isPickup: boolean,
-  pickupStationId: string | null
-) {
+export async function processCheckout(data: { items: any[], customerState: string, shippingFeeKobo: number }) {
   const session = await getSession();
-  if (!session) throw new Error("Unauthorized");
+  if (!session?.userId) return { error: "Please log in to checkout" };
 
-  const customer = await prisma.user.findUnique({ where: { id: session.userId } });
-  if (!customer) throw new Error("User not found");
+  try {
+    const { items, customerState, shippingFeeKobo } = data;
 
-  // Fetch real vendorId + categoryId from DB — never trust frontend
-  const productIds = items.map(i => i.productId);
-  const dbProducts = await prisma.product.findMany({
-    where: { id: { in: productIds } },
-    select: { id: true, vendorId: true, categoryId: true, weightGrams: true, lengthCm: true, widthCm: true, heightCm: true, name: true }
-  });
-  const pMap = new Map(dbProducts.map(p => [p.id, p]));
+    // 1. Validate all products and calculate totals securely on the server
+    let subtotalKobo = 0;
+    const validatedItems = [];
 
-  // Group by real vendor
-  const byVendor = new Map<string, CartItemInput[]>();
-  for (const item of items) {
-    const prod = pMap.get(item.productId);
-    if (!prod) throw new Error(`Product ${item.productId} not found`);
-    const arr = byVendor.get(prod.vendorId) || [];
-    arr.push(item);
-    byVendor.set(prod.vendorId, arr);
-  }
+    for (const item of items) {
+      const product = await prisma.product.findUnique({
+        where: { id: item.productId },
+        include: { vendor: true }
+      });
 
-  let totalProductKobo = 0n;
-  let totalShippingKobo = 0n;
-  const vendorPlan: any[] = [];
+      if (!product || product.approvalStatus !== "APPROVED") {
+        return { error: `Product is no longer available.` };
+      }
 
-  for (const [vendorId, vItems] of byVendor.entries()) {
-    const subtotal = vItems.reduce((s, i) => s + BigInt(i.unitPriceKobo) * BigInt(i.quantity), 0n);
-    const shipItems = vItems.map(i => ({
-      productId: i.productId,
-      quantity: i.quantity,
-      weightGrams: pMap.get(i.productId)?.weightGrams ?? 500,
-      lengthCm: pMap.get(i.productId)?.lengthCm ?? 10,
-      widthCm: pMap.get(i.productId)?.widthCm ?? 10,
-      heightCm: pMap.get(i.productId)?.heightCm ?? 10,
-    }));
-    const quote = await getShippingQuote({ items: shipItems, customerState, isPickup });
-    if ("error" in quote) throw new Error(`Shipping for ${vendorId}: ${quote.error}`);
-    const shipFee = BigInt(quote.quote.feeKobo);
-    totalProductKobo += subtotal;
-    totalShippingKobo += shipFee;
-    vendorPlan.push({ vendorId, items: vItems, subtotal, shipFee });
-  }
+      if (product.stock < item.quantity) {
+        return { error: `Not enough stock for ${product.name}. Only ${product.stock} left.` };
+      }
 
-  const grandTotal = totalProductKobo + totalShippingKobo;
-  const paymentRef = `ISRC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-  const orderId = `ORD-${Date.now()}`;
+      const unitKobo = item.variantId 
+        ? (await prisma.productVariant.findUnique({ where: { id: item.variantId } }))?.priceKobo || product.priceKobo
+        : product.priceKobo;
 
-  await prisma.financePayment.create({
-    data: {
-      orderId,
-      customerId: customer.id,
-      provider: "PAYSTACK",
-      status: "PENDING",
-      reference: paymentRef,
-      amountKobo: grandTotal,
-      currency: "NGN",
-    },
-  });
+      const lineTotal = unitKobo * item.quantity;
+      subtotalKobo += lineTotal;
 
-  for (const vp of vendorPlan) {
-    const vo = await prisma.financeVendorOrder.create({
-      data: {
-        orderId,
-        vendorId: vp.vendorId,
-        orderNumber: `VO-${Date.now()}-${vp.vendorId.slice(0, 4)}`,
-        status: "PENDING",
-        subtotalKobo: vp.subtotal,
-        totalKobo: vp.subtotal + vp.shipFee,
-        shippingFeeKobo: vp.shipFee,
-        deliveryMethod: isPickup ? "PICKUP" : "HOME_DELIVERY",
-        pickupStationId: isPickup ? pickupStationId : null,
-        vendorNetKobo: 0n,
-      },
-    });
-
-    for (const item of vp.items) {
-      const prod = pMap.get(item.productId)!;
-      const itemSubtotal = BigInt(item.unitPriceKobo) * BigInt(item.quantity);
-      const { rateBps, commissionKobo } = await calculateCommission(prod.categoryId, itemSubtotal);
-      await prisma.financeOrderItem.create({
-        data: {
-          vendorOrderId: vo.id,
-          productId: item.productId,
-          categoryId: prod.categoryId,
-          productName: prod.name,
-          quantity: item.quantity,
-          unitPriceKobo: BigInt(item.unitPriceKobo),
-          subtotalKobo: itemSubtotal,
-          commissionRateBps: rateBps,
-          commissionKobo,
-        },
+      validatedItems.push({
+        productId: product.id,
+        vendorId: product.vendorId,
+        quantity: item.quantity,
+        unitKobo,
+        lineTotal,
       });
     }
+
+    const totalKobo = subtotalKobo + shippingFeeKobo;
+    const orderNumber = `ORD-${Date.now()}`;
+
+    // 2. Create the Order and associated records in a transaction
+    const newOrder = await prisma.$transaction(async (tx) => {
+      // Create the main order
+      const order = await tx.order.create({
+        data: {
+          orderNumber,
+          userId: session.userId,
+          totalKobo,
+          shippingFeeKobo,
+          status: "PENDING",
+        }
+      });
+
+      // Create Order Items & Update Stock
+      for (const item of validatedItems) {
+        await tx.orderItem.create({
+          data: {
+            orderId: order.id,
+            productId: item.productId,
+            quantity: item.quantity,
+            unitPriceKobo: item.unitKobo,
+          }
+        });
+
+        // Deduct stock
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { decrement: item.quantity } }
+        });
+      }
+
+      // Create Vendor Orders (Split the order by vendor)
+      const vendorGroups = validatedItems.reduce((acc, item) => {
+        if (!acc[item.vendorId]) acc[item.vendorId] = [];
+        acc[item.vendorId].push(item);
+        return acc;
+      }, {} as Record<string, typeof validatedItems>);
+
+      for (const [vendorId, vendorItems] of Object.entries(vendorGroups)) {
+        const vendorSubtotal = vendorItems.reduce((sum, i) => sum + i.lineTotal, 0);
+        await tx.financeVendorOrder.create({
+          data: {
+            orderId: order.id,
+            vendorId,
+            orderNumber,
+            subtotalKobo: vendorSubtotal,
+            status: "PENDING",
+          }
+        });
+      }
+
+      return order;
+    });
+
+    return { success: true, orderNumber: newOrder.orderNumber };
+
+  } catch (error: any) {
+    console.error("Checkout error:", error);
+    return { error: error.message || "Failed to process checkout." };
   }
-
-  // Record policy acceptance
-  await prisma.shippingPolicyAcceptance.create({
-    data: {
-      orderId,
-      userId: customer.id,
-      version: "1.0",
-      ipHash: createHash("sha256").update(customer.id + orderId).digest("hex").slice(0, 16),
-    },
-  });
-
-  return { ok: true as const, paymentRef, orderId, grandTotalKobo: Number(grandTotal) };
 }

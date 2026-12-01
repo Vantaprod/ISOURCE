@@ -93,7 +93,7 @@ export default function BulkProductPage({ categories }: { categories: any[] }) {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Brand *</label>
-                <input name="brand" required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316]" placeholder="Type 'Generic' if none" />
+                <input name="brandName" required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316]" placeholder="Type 'Generic' if none" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Model Name *</label>

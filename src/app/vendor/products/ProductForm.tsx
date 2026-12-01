@@ -7,14 +7,14 @@ import { ImageUploader } from "@/components/ui/ImageUploader";
 import { type Category } from "@/types/catalog";
 import { Package, Tag, DollarSign, Layers, FileText, ArrowRight, AlertCircle, CheckCircle2, ShieldCheck, MapPin, Video } from "lucide-react";
 
-interface Props {
+interface Props {`r`n  brands?: { id: string, name: string }[];
   formAction: (payload: FormData) => void;
   isPending: boolean;
   categories: Category[];
   initialData?: any;
 }
 
-export function ProductForm({ formAction, categories, initialData }: Props) {
+export function ProductForm({ formAction, categories, brands, initialData }: Props) {
   const router = useRouter();
   const [state, dispatch, pending] = useActionState(formAction as any, null);
   
@@ -113,7 +113,7 @@ export function ProductForm({ formAction, categories, initialData }: Props) {
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
               <div className="flex items-center gap-2 mb-2 border-b border-slate-100 pb-4">
                 <Package className="h-5 w-5 text-[#f97316]" />
-                <h2 className="text-lg font-bold text-slate-900">2. Product Information</h2>
+                <div className="flex items-center justify-between w-full"><h2 className="text-lg font-bold text-slate-900">2. Product Information</h2><a href="/vendor/brands/register" className="text-xs font-semibold text-[#f97316] hover:underline">+ Register New Brand</a></div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -123,7 +123,20 @@ export function ProductForm({ formAction, categories, initialData }: Props) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">Brand *</label>
-                  <input name="brand" defaultValue={initialData?.brand} required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316]" placeholder="Enter 'Generic' if no brand" />
+                  {brands && brands.length > 0 ? (
+                    <select name="brandName" defaultValue={initialData?.brandName} required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316] bg-white">
+                      <option value="">Select a registered brand</option>
+                      {brands.map(b => (
+                        <option key={b.id} value={b.name}>{b.name}</option>
+                      ))}
+                      <option value="Generic">Generic (No Brand)</option>
+                    </select>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <input name="brandName" defaultValue="Generic" readOnly className="w-full h-11 rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-500" />
+                      <p className="text-xs text-amber-600 font-medium">You have no approved brands. <a href="/vendor/brands/register" className="underline font-bold">Register a brand here</a> to use it, or sell as 'Generic'.</p>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">Model Name *</label>

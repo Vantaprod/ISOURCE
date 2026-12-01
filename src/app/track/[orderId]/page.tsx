@@ -9,7 +9,12 @@ export default async function TrackOrderPage({ params }: { params: Promise<{ ord
   
   // 1. Fetch the actual delivery request from the database
   const delivery = await prisma.deliveryRequest.findFirst({
-    where: { orderId: resolvedParams.orderId }
+    where: { 
+      OR: [
+        { orderId: resolvedParams.orderId },
+        { orderId: (await prisma.order.findUnique({ where: { orderNumber: resolvedParams.orderId } }))?.id || "" }
+      ]
+    }
   });
 
   if (!delivery) {

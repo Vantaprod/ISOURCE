@@ -31,12 +31,14 @@ const productSchema = z.object({
   priceNaira: z.coerce.number().min(1, "Price must be greater than 0"),
   originalPriceNaira: z.preprocess((val) => (val === "" || val === null || val === undefined ? undefined : Number(val)), z.number({ required_error: "Original price is required" })),
   stock: z.coerce.number().min(0, "Stock cannot be negative"),
-  brand: z.string().min(1, "Brand is required. Type 'Generic' if none."),
+  
+  brandName: z.string().min(1, "Brand is required. Type 'Generic' if none."),
   model: z.string().min(1, "Model name is required"),
   countryOfProduction: z.string().min(1, "Country of production is required"),
   pickupAddress: z.string().min(10, "Pickup address is required (min 10 characters)."),
-  color: z.string().optional(),
+  
   size: z.string().optional(),
+  color: z.string().optional(),
   weightKg: z.coerce.number().optional(),
   highlights: z.string().optional(),
   manufacturer: z.string().optional(),
@@ -56,6 +58,9 @@ export async function createProduct(prevState: any, formData: FormData) {
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
     
+    // Explicitly handle arrays from FormData
+    rawData.warrantyTypes = formData.getAll("warrantyTypes") as string[];
+
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
     if (rawData.originalPriceNaira) rawData.originalPriceNaira = String(rawData.originalPriceNaira).replace(/,/g, "");
 
@@ -86,18 +91,21 @@ export async function createProduct(prevState: any, formData: FormData) {
         stock: validated.stock,
         vendorId: vendorId,
         categoryId: category.id,
-        brand: validated.brand,
+        
+        brandName: validated.brandName,
         model: validated.model,
         countryOfProduction: validated.countryOfProduction,
         pickupAddress: validated.pickupAddress,
-        color: validated.color,
+        
         size: validated.size,
+        color: validated.color,
         weightKg: validated.weightKg,
         highlights: validated.highlights,
         manufacturer: validated.manufacturer,
         warrantyDuration: validated.warrantyDuration,
         warrantyTypes: validated.warrantyTypes,
         youtubeId: validated.youtubeId,
+        
         specs: [],
         tags: [],
         approvalStatus: "PENDING",
@@ -120,6 +128,8 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
     
+    rawData.warrantyTypes = formData.getAll("warrantyTypes") as string[];
+
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
     if (rawData.originalPriceNaira) rawData.originalPriceNaira = String(rawData.originalPriceNaira).replace(/,/g, "");
 
@@ -141,16 +151,17 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
       originalPriceKobo: Math.round(validated.originalPriceNaira * 100),
       stock: validated.stock,
       categoryId: category?.id,
-      brand: validated.brand,
+      brandName: validated.brandName,
       model: validated.model,
       countryOfProduction: validated.countryOfProduction,
       pickupAddress: validated.pickupAddress,
+      size: validated.size,
       color: validated.color,
       weightKg: validated.weightKg,
       highlights: validated.highlights,
       manufacturer: validated.manufacturer,
       warrantyDuration: validated.warrantyDuration,
-      warrantyType: validated.warrantyType,
+      warrantyTypes: validated.warrantyTypes,
       youtubeId: validated.youtubeId,
     };
 
@@ -168,26 +179,6 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
   }
 }
 
-export async function deleteProduct(id: string) {
-  try {
-    const vendorId = await getVendorId();
-    await prisma.product.delete({ where: { id, vendorId } });
-    revalidatePath("/vendor/products");
-    return { success: true };
-  } catch (error) { return { error: "Failed to delete product" }; }
-}
-
-export async function toggleProductStatus(id: string, currentStatus: string) {
-  try {
-    const vendorId = await getVendorId();
-    const newStatus = "PENDING"; 
-    await prisma.product.update({ where: { id, vendorId }, data: { approvalStatus: newStatus } });
-    await logAudit({ action: "VENDOR_PRODUCT_SUBMITTED", entityType: "Product", entityId: id, vendorId });
-    revalidatePath("/vendor/products");
-    return { success: true };
-  } catch (error) { return { error: "Failed to update status" }; }
-}
-
 // --- BULK PRODUCT ---
 const bulkProductSchema = z.object({
   name: z.string().min(3, "Name must be at least 3 characters"),
@@ -196,8 +187,9 @@ const bulkProductSchema = z.object({
   categorySlug: z.string().min(1, "Category is required"),
   sku: z.string().min(2, "SKU is required"),
   priceNaira: z.coerce.number().min(1, "Base Price must be greater than 0"),
+  originalPriceNaira: z.coerce.number().min(1, "Original Price is required"),
   stock: z.coerce.number().min(0, "Stock cannot be negative"),
-  brand: z.string().min(1, "Brand is required"),
+  brandName: z.string().min(1, "Brand is required"),
   model: z.string().min(1, "Model is required"),
   countryOfProduction: z.string().min(1, "Country is required"),
   pickupAddress: z.string().min(10, "Pickup address is required."),
@@ -208,6 +200,10 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
   try {
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
+    
+    // Strip commas from prices
+    if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
+    if (rawData.originalPriceNaira) rawData.originalPriceNaira = String(rawData.originalPriceNaira).replace(/,/g, "");
     
     const tiersData = formData.get("wholesaleTiers") as string;
     const parsedTiers = JSON.parse(tiersData) as { minQty: number, priceNaira: number }[];
@@ -235,11 +231,13 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
         stock: validated.stock,
         vendorId: vendorId,
         categoryId: category.id,
-        brand: validated.brand,
+        
+        brandName: validated.brandName,
         model: validated.model,
         countryOfProduction: validated.countryOfProduction,
         pickupAddress: validated.pickupAddress,
-        warrantyTypes: validated.warrantyTypes,
+        warrantyType: validated.warrantyType,
+        
         isWholesale: true,
         specs: [],
         tags: [],
@@ -261,5 +259,69 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
   } catch (error: any) {
     if (error instanceof z.ZodError) return { error: error.issues[0].message };
     return { error: error.message || "Failed to create bulk product" };
+  }
+}
+
+export async function deleteProduct(id: string) {
+  try {
+    const vendorId = await getVendorId();
+    await prisma.product.delete({ where: { id, vendorId } });
+    revalidatePath("/vendor/products");
+    return { success: true };
+  } catch (error) { return { error: "Failed to delete product" }; }
+}
+
+export async function toggleProductStatus(id: string, currentStatus: string) {
+  try {
+    const vendorId = await getVendorId();
+    const newStatus = "PENDING"; 
+    await prisma.product.update({ where: { id, vendorId }, data: { approvalStatus: newStatus } });
+    await logAudit({ action: "VENDOR_PRODUCT_SUBMITTED", entityType: "Product", entityId: id, vendorId });
+    revalidatePath("/vendor/products");
+    return { success: true };
+  } catch (error) { return { error: "Failed to update status" }; }
+}
+// --- BRAND REGISTRATION ---
+export async function registerBrand(prevState: any, formData: FormData) {
+  try {
+    const vendorId = await getVendorId();
+    const name = formData.get("name") as string;
+    const termsAccepted = formData.get("termsAccepted") === "on";
+
+    if (!name || name.length < 2) return { error: "Brand name is required." };
+    if (!termsAccepted) return { error: "You must agree to the indemnity terms." };
+
+    const existing = await prisma.brand.findUnique({ where: { name } });
+    if (existing) return { error: "This brand is already registered." };
+
+    const loaFile = formData.get("loaFile") as File;
+    const productFiles = formData.getAll("productImages") as File[];
+
+    if (!loaFile || loaFile.size === 0) return { error: "Letter of Authorization is required." };
+    if (!productFiles || productFiles.length === 0) return { error: "At least one product image is required." };
+
+    const loaBase64 = await fileToBase64(loaFile);
+    const productImagesUrls: string[] = [];
+    for (const file of productFiles) {
+      if (file.size > 0) productImagesUrls.push(await fileToBase64(file));
+    }
+
+    await prisma.brand.create({
+      data: {
+        name,
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        vendorId,
+        loaUrl: loaBase64,
+        productImages: productImagesUrls,
+        termsAccepted: true,
+        status: "PENDING"
+      }
+    });
+
+    revalidatePath("/vendor/brands");
+    revalidatePath("/vendor/products/new");
+    return { success: true, message: "Brand submitted for review successfully!" };
+  } catch (error: any) {
+    return { error: error.message || "Failed to register brand" };
   }
 }
