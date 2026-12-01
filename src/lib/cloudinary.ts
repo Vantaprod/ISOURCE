@@ -7,7 +7,21 @@ cloudinary.config({
   secure: true,
 });
 
-export { cloudinary };
-// Re-export the official Cloudinary types so consumers don't
-// have to import from the raw package
-export type { UploadApiResponse, UploadApiErrorResponse } from "cloudinary";
+export async function uploadToCloudinary(file: File, folder: string = "isource"): Promise<string> {
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  return new Promise((resolve, reject) => {
+    cloudinary.uploader.upload_stream(
+      { folder, resource_type: "auto" },
+      (error, result) => {
+        if (error) {
+          console.error("Cloudinary Upload Error:", error);
+          reject(error);
+        } else {
+          resolve(result?.secure_url || "");
+        }
+      }
+    ).end(buffer);
+  });
+}

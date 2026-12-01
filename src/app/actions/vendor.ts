@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { logAudit } from "@/lib/audit";
+import { logAudit } from "@/lib/audit";`r`nimport { uploadToCloudinary } from "@/lib/cloudinary";
 
 // --- HELPER ---
 async function getVendorId() {
@@ -15,10 +15,7 @@ async function getVendorId() {
   return vendor.id;
 }
 
-async function fileToBase64(file: File) {
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-  return `data:${file.type};base64,${buffer.toString("base64")}`;
+;base64,${buffer.toString("base64")}`;
 }
 
 // --- SINGLE PRODUCT ---
@@ -75,7 +72,10 @@ export async function createProduct(prevState: any, formData: FormData) {
     const imageFiles = formData.getAll("imageFiles") as File[];
     const imageUrls: string[] = [];
     for (const file of imageFiles) {
-      if (file.size > 0) imageUrls.push(await fileToBase64(file));
+      if (file.size > 0) {
+        const url = await uploadToCloudinary(file, "isource/products");
+        imageUrls.push(url);
+      }
     }
 
     await prisma.product.create({
@@ -215,7 +215,10 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
     const imageFiles = formData.getAll("imageFiles") as File[];
     const imageUrls: string[] = [];
     for (const file of imageFiles) {
-      if (file.size > 0) imageUrls.push(await fileToBase64(file));
+      if (file.size > 0) {
+        const url = await uploadToCloudinary(file, "isource/products");
+        imageUrls.push(url);
+      }
     }
 
     await prisma.product.create({
@@ -300,10 +303,13 @@ export async function registerBrand(prevState: any, formData: FormData) {
     if (!loaFile || loaFile.size === 0) return { error: "Letter of Authorization is required." };
     if (!productFiles || productFiles.length === 0) return { error: "At least one product image is required." };
 
-    const loaBase64 = await fileToBase64(loaFile);
+    const loaUrl = await uploadToCloudinary(loaFile, "isource/brands/loa");
     const productImagesUrls: string[] = [];
     for (const file of productFiles) {
-      if (file.size > 0) productImagesUrls.push(await fileToBase64(file));
+      if (file.size > 0) {
+        const url = await uploadToCloudinary(file, "isource/brands/products");
+        productImagesUrls.push(url);
+      }
     }
 
     await prisma.brand.create({
@@ -311,7 +317,7 @@ export async function registerBrand(prevState: any, formData: FormData) {
         name,
         slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         vendorId,
-        loaUrl: loaBase64,
+        loaUrl: loaUrl,
         productImages: productImagesUrls,
         termsAccepted: true,
         status: "PENDING"
