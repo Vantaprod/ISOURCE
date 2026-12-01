@@ -7,7 +7,8 @@ import { ImageUploader } from "@/components/ui/ImageUploader";
 import { type Category } from "@/types/catalog";
 import { Package, Tag, DollarSign, Layers, FileText, ArrowRight, AlertCircle, CheckCircle2, ShieldCheck, MapPin, Video } from "lucide-react";
 
-interface Props {`r`n  brands?: { id: string, name: string }[];
+interface Props {
+  brands?: { id: string, name: string }[];
   formAction: (payload: FormData) => void;
   isPending: boolean;
   categories: Category[];

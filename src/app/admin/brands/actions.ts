@@ -31,3 +31,18 @@ export async function rejectBrand(id: string) {
     return { error: "Failed to reject brand" };
   }
 }
+export async function updateBrandDetails(id: string, data: { name: string, description?: string, website?: string }) {
+  try {
+    await prisma.brand.update({
+      where: { id },
+      data: {
+        name: data.name,
+        slug: data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      }
+    });
+    revalidatePath("/admin/brands");
+    return { success: true };
+  } catch (error) {
+    return { error: "Failed to update brand details" };
+  }
+}

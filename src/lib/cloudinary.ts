@@ -7,6 +7,8 @@ cloudinary.config({
   secure: true,
 });
 
+export { cloudinary };
+
 export async function uploadToCloudinary(file: File, folder: string = "isource"): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);

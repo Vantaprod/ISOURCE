@@ -4,18 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { logAudit } from "@/lib/audit";`r`nimport { uploadToCloudinary } from "@/lib/cloudinary";
+import { logAudit } from "@/lib/audit";
+import { uploadToCloudinary } from "@/lib/cloudinary";
 
-// --- HELPER ---
 async function getVendorId() {
   const session = await getSession();
   if (!session?.userId) throw new Error("Unauthorized");
   const vendor = await prisma.vendor.findUnique({ where: { userId: session.userId } });
   if (!vendor) throw new Error("Vendor profile not found");
   return vendor.id;
-}
-
-;base64,${buffer.toString("base64")}`;
 }
 
 // --- SINGLE PRODUCT ---
@@ -28,12 +25,10 @@ const productSchema = z.object({
   priceNaira: z.coerce.number().min(1, "Price must be greater than 0"),
   originalPriceNaira: z.preprocess((val) => (val === "" || val === null || val === undefined ? undefined : Number(val)), z.number({ required_error: "Original price is required" })),
   stock: z.coerce.number().min(0, "Stock cannot be negative"),
-  
   brandName: z.string().min(1, "Brand is required. Type 'Generic' if none."),
   model: z.string().min(1, "Model name is required"),
   countryOfProduction: z.string().min(1, "Country of production is required"),
-  pickupAddress: z.string().min(10, "Pickup address is required (min 10 characters)."),
-  
+  pickupAddress: z.string().min(10, "Pickup address is required."),
   size: z.string().optional(),
   color: z.string().optional(),
   weightKg: z.coerce.number().optional(),
@@ -54,8 +49,6 @@ export async function createProduct(prevState: any, formData: FormData) {
   try {
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
-    
-    // Explicitly handle arrays from FormData
     rawData.warrantyTypes = formData.getAll("warrantyTypes") as string[];
 
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
@@ -91,12 +84,10 @@ export async function createProduct(prevState: any, formData: FormData) {
         stock: validated.stock,
         vendorId: vendorId,
         categoryId: category.id,
-        
         brandName: validated.brandName,
         model: validated.model,
         countryOfProduction: validated.countryOfProduction,
         pickupAddress: validated.pickupAddress,
-        
         size: validated.size,
         color: validated.color,
         weightKg: validated.weightKg,
@@ -105,7 +96,6 @@ export async function createProduct(prevState: any, formData: FormData) {
         warrantyDuration: validated.warrantyDuration,
         warrantyTypes: validated.warrantyTypes,
         youtubeId: validated.youtubeId,
-        
         specs: [],
         tags: [],
         approvalStatus: "PENDING",
@@ -127,7 +117,6 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
   try {
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
-    
     rawData.warrantyTypes = formData.getAll("warrantyTypes") as string[];
 
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
@@ -139,7 +128,10 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
     const imageFiles = formData.getAll("imageFiles") as File[];
     const newImageUrls: string[] = [];
     for (const file of imageFiles) {
-      if (file.size > 0) newImageUrls.push(await fileToBase64(file));
+      if (file.size > 0) {
+        const url = await uploadToCloudinary(file, "isource/products");
+        newImageUrls.push(url);
+      }
     }
 
     const updateData: any = {
@@ -201,7 +193,6 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
     
-    // Strip commas from prices
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
     if (rawData.originalPriceNaira) rawData.originalPriceNaira = String(rawData.originalPriceNaira).replace(/,/g, "");
     
@@ -234,13 +225,11 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
         stock: validated.stock,
         vendorId: vendorId,
         categoryId: category.id,
-        
         brandName: validated.brandName,
         model: validated.model,
         countryOfProduction: validated.countryOfProduction,
         pickupAddress: validated.pickupAddress,
         warrantyType: validated.warrantyType,
-        
         isWholesale: true,
         specs: [],
         tags: [],
@@ -284,6 +273,7 @@ export async function toggleProductStatus(id: string, currentStatus: string) {
     return { success: true };
   } catch (error) { return { error: "Failed to update status" }; }
 }
+
 // --- BRAND REGISTRATION ---
 export async function registerBrand(prevState: any, formData: FormData) {
   try {
