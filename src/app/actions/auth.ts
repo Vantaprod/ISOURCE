@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 import { prisma } from "@/lib/prisma";
 import { compare, hash } from "bcryptjs";
 import { redirect } from "next/navigation";
@@ -15,10 +15,10 @@ export async function loginAction(prevState: any, formData: FormData) {
   try {
     // Fetch user — no relations (User model has no `vendor` or `brand` relation)
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return { error: "Invalid email or password" };
+    if (!user) return { error: "Account not found. Please check your email or create a new account." };
 
     const isValid = await compare(password, user.passwordHash);
-    if (!isValid) return { error: "Invalid email or password" };
+    if (!isValid) return { error: "Account not found. Please check your email or create a new account." };
 
     // Bsild workspaces (empty for ADMIN — role check passes directly)
     const workspaces: any[] = [];
@@ -116,4 +116,36 @@ export async function registerAction(prevState: any, formData: FormData) {
 export async function logoutAction() {
     await deleteSession();
   redirect("/login");
+}
+// --- CUSTOMER REGISTRATION ---
+export async function registerCustomer(prevState: any, formData: FormData) {
+  try {
+    const firstName = formData.get("firstName") as string;
+    const lastName = formData.get("lastName") as string;
+    const email = formData.get("email") as string;
+    const phone = formData.get("phone") as string;
+    const password = formData.get("password") as string;
+
+    if (!email || !password) return { error: "Email and password are required." };
+    if (password.length < 8) return { error: "Password must be at least 8 characters." };
+
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) return { error: "An account with this email already exists. Please sign in." };
+
+    const hashedPassword = await hash(password, 10);
+
+    await prisma.user.create({
+      data: {
+        email,
+        name: `${firstName} ${lastName}`.trim(),
+        phone,
+        passwordHash: hashedPassword,
+        role: "CUSTOMER",
+      }
+    });
+
+    return { success: true, message: "Account created! Redirecting to login..." };
+  } catch (error: any) {
+    return { error: error.message || "Failed to create account." };
+  }
 }

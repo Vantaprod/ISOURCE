@@ -6,7 +6,7 @@ import Link from "next/link";
 export default async function AdminBrandsPage() {
   const pendingBrands = await prisma.brand.findMany({
     where: { status: "PENDING" },
-    include: { vendor: true },
+    include: { owner: true },
     orderBy: { createdAt: "asc" }
   });
 
@@ -42,7 +42,7 @@ export default async function AdminBrandsPage() {
               <div className="flex-1 space-y-4">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">{brand.name}</h2>
-                  <p className="text-sm text-slate-500">Vendor: {brand.vendor.storeName}</p>
+                  <p className="text-sm text-slate-500">Vendor: {brand.owner.email}</p>
                   <p className="text-xs text-slate-400 mt-1">Submitted: {new Date(brand.createdAt).toLocaleDateString()}</p>
                 </div>
                 
