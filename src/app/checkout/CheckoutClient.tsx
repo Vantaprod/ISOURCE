@@ -5,7 +5,7 @@ import { useCart } from "@/context/CartContext";
 import { processCheckout } from "@/app/actions/checkout";
 import { formatNairaShort } from "@/lib/format";
 import Image from "next/image";
-import Link from "next/link";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useRouter } from "next/navigation";
 import type { ProductWithVendor } from "@/lib/catalog";
 
@@ -14,6 +14,14 @@ export default function CheckoutClient({ allProducts }: { allProducts: ProductWi
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Shipping Form State
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("Lagos");
+  const [phone, setPhone] = useState("");
 
   const detailed = useMemo(() => {
     return lines.flatMap((line) => {
@@ -36,19 +44,22 @@ export default function CheckoutClient({ allProducts }: { allProducts: ProductWi
     setError(null);
 
     try {
-      // In a real app, you would redirect to Paystack here.
-      // For now, we simulate a successful payment and create the order.
       const res = await processCheckout({
         items: detailed.map(d => ({ productId: d.productId, quantity: d.qty, variantId: d.variantId })),
-        customerState: "Lagos",
-        shippingFeeKobo
+        customerState: state,
+        shippingFeeKobo,
+        shippingFirstName: firstName,
+        shippingLastName: lastName,
+        shippingAddress: address,
+        shippingCity: city,
+        shippingPhone: phone
       });
 
       if (res.error) {
         setError(res.error);
         setSubmitting(false);
       } else if (res.success) {
-        clear(); // Empty the cart
+        clear();
         router.push(`/checkout/confirmation/${res.orderNumber}`);
       }
     } catch (err: any) {
@@ -67,13 +78,54 @@ export default function CheckoutClient({ allProducts }: { allProducts: ProductWi
         
         {error && <div className="p-4 bg-red-50 text-red-600 rounded-lg border border-red-200 font-medium">{error}</div>}
 
-        <form onSubmit={handleSubmit} className="space-y-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800 mb-4">
-            Payment Gateway Integration (Paystack) will be added here. Clicking "Place Order" will simulate a successful payment and generate the order in the system.
+        <form onSubmit={handleSubmit} className="space-y-6 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          
+          <div>
+            <h2 className="text-lg font-bold mb-4">Shipping Information</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">First Name *</label>
+                <input required value={firstName} onChange={e => setFirstName(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Last Name *</label>
+                <input required value={lastName} onChange={e => setLastName(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium mb-1">Street Address *</label>
+                <input required value={address} onChange={e => setAddress(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">City *</label>
+                <input required value={city} onChange={e => setCity(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">State *</label>
+                <CustomSelect 
+                  name="state"
+                  onChange={setState}
+                  defaultValue="Lagos"
+                  options={[
+                    { label: "Lagos", value: "Lagos" },
+                    { label: "Abuja", value: "Abuja" },
+                    { label: "Rivers", value: "Rivers" },
+                    { label: "Oyo", value: "Oyo" },
+                    { label: "Kano", value: "Kano" }
+                  ]} 
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium mb-1">Phone Number *</label>
+                <input required value={phone} onChange={e => setPhone(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3" placeholder="08012345678" />
+              </div>
+            </div>
           </div>
-          <button type="submit" disabled={submitting} className="w-full mt-4 h-11 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 disabled:opacity-50">
-            {submitting ? "Processing Order..." : `Place Order & Pay ${formatNairaShort(totalKobo)}`}
-          </button>
+
+          <div className="pt-4 border-t border-slate-200">
+            <button type="submit" disabled={submitting} className="w-full h-12 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 disabled:opacity-50 text-lg">
+              {submitting ? "Processing..." : `Pay ${formatNairaShort(totalKobo)}`}
+            </button>
+          </div>
         </form>
       </div>
 

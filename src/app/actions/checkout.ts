@@ -2,16 +2,24 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { redirect } from "next/navigation";
 
-export async function processCheckout(data: { items: any[], customerState: string, shippingFeeKobo: number }) {
+export async function processCheckout(data: { 
+  items: any[], 
+  customerState: string, 
+  shippingFeeKobo: number,
+  shippingFirstName: string,
+  shippingLastName: string,
+  shippingAddress: string,
+  shippingCity: string,
+  shippingPhone: string
+}) {
   const session = await getSession();
   if (!session?.userId) return { error: "Please log in to checkout" };
 
   try {
-    const { items, customerState, shippingFeeKobo } = data;
+    const { items, customerState, shippingFeeKobo, shippingFirstName, shippingLastName, shippingAddress, shippingCity, shippingPhone } = data;
 
-    // 1. Validate all products and calculate totals securely on the server
+    // 1. Validate all products and calculate totals securely
     let subtotalKobo = 0;
     const validatedItems = [];
 
@@ -50,7 +58,6 @@ export async function processCheckout(data: { items: any[], customerState: strin
 
     // 2. Create the Order and associated records in a transaction
     const newOrder = await prisma.$transaction(async (tx) => {
-      // Create the main order
       const order = await tx.order.create({
         data: {
           orderNumber,
@@ -58,10 +65,15 @@ export async function processCheckout(data: { items: any[], customerState: strin
           totalKobo,
           shippingFeeKobo,
           status: "PENDING",
+          shippingFirstName,
+          shippingLastName,
+          shippingAddress,
+          shippingCity,
+          shippingPhone,
+          shippingState: customerState,
         }
       });
 
-      // Create Order Items & Update Stock
       for (const item of validatedItems) {
         await tx.orderItem.create({
           data: {
@@ -72,14 +84,12 @@ export async function processCheckout(data: { items: any[], customerState: strin
           }
         });
 
-        // Deduct stock
         await tx.product.update({
           where: { id: item.productId },
           data: { stock: { decrement: item.quantity } }
         });
       }
 
-      // Create Vendor Orders (Split the order by vendor)
       const vendorGroups = validatedItems.reduce((acc, item) => {
         if (!acc[item.vendorId]) acc[item.vendorId] = [];
         acc[item.vendorId].push(item);

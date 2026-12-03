@@ -1,81 +1,58 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { ChevronDown, Check } from "lucide-react";
-import { cn } from "@/lib/cn";
 
-export type SelectOption = {
-  value: string;
-  label: string;
-};
-
-export function CustomSelect({
-  name,
-  options,
-  placeholder = "Select an option",
-  defaultValue = "",
-  required = false,
-}: {
-  name: string; value?: string; onChange?: (e: any) => void; disabled?: boolean;
-  options: SelectOption[];
-  placeholder?: string;
+interface Props {
+  name: string;
+  options: { label: string, value: string }[];
   defaultValue?: string;
-  required?: boolean;
-}) {
+}
+
+export function CustomSelect({ name, options, defaultValue, onChange }: Props & { onChange?: (val: string) => void }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [selected, setSelected] = useState<string>(defaultValue);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState(defaultValue || options[0]?.value || "");
 
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const selectedLabel = options.find((o) => o.value === selected)?.label || placeholder;
+  const selectedLabel = options.find(o => o.value === selected)?.label || "Select...";
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      {/* Hidden input to pass value to form action */}
-      <input type="hidden" name={name} value={selected} required={required} />
-
+    <div className="relative">
+      <input type="hidden" name={name} value={selected} />
+      
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={cn(
-          "flex h-11 w-full items-center justify-between rounded-lg border border-border bg-white px-3 py-2 text-sm text-charcoal outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20",
-          !selected && "text-muted"
-        )}
+        className="w-full h-10 flex items-center justify-between border border-slate-300 rounded-lg px-3 text-sm bg-white focus:ring-2 focus:ring-[#f97316] transition-all"
       >
-        <span className="truncate">{selectedLabel}</span>
-        <ChevronDown size={16} className={cn("text-muted transition-transform", isOpen && "rotate-180")} />
+        <span className="text-slate-900">{selectedLabel}</span>
+        <ChevronDown className="h-4 w-4 text-slate-400" />
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-border bg-white py-1 shadow-lg animate-in fade-in zoom-in-95 duration-100">
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                setSelected(option.value);
-                setIsOpen(false);
-              }}
-              className={cn(
-                "flex w-full cursor-pointer items-center justify-between px-3 py-2 text-sm text-charcoal hover:bg-surface transition-colors",
-                selected === option.value && "bg-primary/5 font-semibold text-primary"
-              )}
-            >
-              <span className="truncate">{option.label}</span>
-              {selected === option.value && <Check size={14} className="text-primary" />}
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)}></div>
+          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-20 overflow-hidden py-1 max-h-60 overflow-y-auto">
+            {options.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setSelected(opt.value);
+                  if (onChange) onChange(opt.value);
+                  setIsOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 text-sm transition-colors ${
+                  selected === opt.value 
+                    ? "bg-[#f97316]/10 text-[#f97316] font-medium" 
+                    : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {opt.label}
+                {selected === opt.value && <Check className="h-4 w-4" />}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
