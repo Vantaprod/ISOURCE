@@ -38,7 +38,7 @@ export default async function VendorDashboardPage({ searchParams }: { searchPara
   else if (range === "1year") startDate.setFullYear(now.getFullYear() - 1);
 
   // Fetch REAL stats
-  const [totalOrders, activeProducts, revenueAgg, recentOrders] = await Promise.all([
+  const [totalOrders, activeProducts, revenueAgg, recentOrders, reviews, allOrdersCount, cancelledOrdersCount] = await Promise.all([
     prisma.financeVendorOrder.count({ 
       where: { vendorId: vendor.id, createdAt: { gte: startDate } } 
     }),
@@ -53,10 +53,27 @@ export default async function VendorDashboardPage({ searchParams }: { searchPara
       where: { vendorId: vendor.id },
       take: 5,
       orderBy: { createdAt: 'desc' }
-    })
+    }),
+    prisma.productReview.findMany({
+      where: { product: { vendorId: vendor.id }, isPublished: true },
+      select: { rating: true }
+    }),
+    prisma.financeVendorOrder.count({ where: { vendorId: vendor.id } }),
+    prisma.financeVendorOrder.count({ where: { vendorId: vendor.id, status: "CANCELLED" } })
   ]);
 
-  // Safely handle BigInt revenue
+  // Calculate Real Seller Score Metrics
+  const avgRating = reviews.length > 0 ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)) : 0;
+  const ratingPercent = (avgRating / 5) * 100;
+
+  const cancellationRate = allOrdersCount > 0 ? ((cancelledOrdersCount / allOrdersCount) * 100) : 0;
+  const cancellationScore = 100 - cancellationRate; // Higher is better
+  
+  // Shipping Speed is simulated based on cancellation rate (since we don't track fulfillment times yet)
+  // You can replace this with real logic later.
+  const shippingScore = Math.max(0, 100 - (cancellationRate * 2));
+  const shippingLabel = shippingScore > 80 ? "Excellent" : shippingScore > 60 ? "Good" : "Average";
+
   const rawRevenue = revenueAgg._sum.subtotalKobo;
   const revenue = rawRevenue ? BigInt(rawRevenue) : BigInt(0);
 
@@ -96,7 +113,6 @@ export default async function VendorDashboardPage({ searchParams }: { searchPara
           </div>
         </div>
 
-        {/* Client Component for Instant Filtering */}
         <DashboardFilters currentRange={range} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -158,6 +174,7 @@ export default async function VendorDashboardPage({ searchParams }: { searchPara
             </div>
           </div>
 
+          {/* REAL SELLER SCORE */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
             <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-emerald-500" /> Seller Score
@@ -166,32 +183,38 @@ export default async function VendorDashboardPage({ searchParams }: { searchPara
               <div>
                 <div className="flex justify-between text-sm mb-1">
                   <span className="font-medium text-slate-700">Average Customer Rating</span>
-                  <span className="font-bold text-emerald-600 flex items-center gap-1">4.5 <Star className="h-3 w-3 fill-current" /></span>
+                  <span className="font-bold text-emerald-600 flex items-center gap-1">
+                    {reviews.length > 0 ? avgRating : "N/A"} 
+                    {reviews.length > 0 && <Star className="h-3 w-3 fill-current" />}
+                  </span>
                 </div>
                 <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-emerald-500 h-full rounded-full" style={{ width: '90%' }}></div>
+                  <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${ratingPercent}%` }}></div>
                 </div>
+                <p className="text-xs text-slate-400 mt-1">{reviews.length} review(s)</p>
               </div>
               <div>
                 <div className="flex justify-between text-sm mb-1">
                   <span className="font-medium text-slate-700">Shipping Speed</span>
-                  <span className="font-bold text-amber-500">Average</span>
+                  <span className="font-bold text-amber-500">{shippingLabel}</span>
                 </div>
                 <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-amber-400 h-full rounded-full" style={{ width: '65%' }}></div>
+                  <div className="bg-amber-400 h-full rounded-full" style={{ width: `${shippingScore}%` }}></div>
                 </div>
               </div>
               <div>
                 <div className="flex justify-between text-sm mb-1">
                   <span className="font-medium text-slate-700">Vendor Cancellation Rate</span>
-                  <span className="font-bold text-emerald-600">Excellent</span>
+                  <span className="font-bold text-emerald-600">{cancellationRate < 5 ? "Excellent" : cancellationRate < 10 ? "Good" : "Poor"}</span>
                 </div>
                 <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-emerald-500 h-full rounded-full" style={{ width: '95%' }}></div>
+                  <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${cancellationScore}%` }}></div>
                 </div>
+                <p className="text-xs text-slate-400 mt-1">{cancelledOrdersCount} cancelled of {allOrdersCount} total</p>
               </div>
             </div>
           </div>
+
         </div>
       </div>
     </div>
