@@ -1,34 +1,41 @@
 "use server";
+
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 
-export async function toggleFollowStore(vendorId: string, vendorSlug: string) {
-  const session = await getSession();
-  if (!session) return { error: "You must be logged in to follow a store." };
+export async function toggleFollowStore(vendorId: string) {
+  try {
+    const session = await getSession();
+    if (!session?.userId) return { error: "Please log in to follow stores." };
 
-  const existing = await prisma.storeFollower.findUnique({
-    where: { vendorId_userId: { vendorId, userId: session.userId } },
-  });
-
-  if (existing) {
-    await prisma.storeFollower.delete({ where: { id: existing.id } });
-    revalidatePath(`/brand/${vendorSlug}`);
-    return { success: true, followed: false };
-  } else {
-    await prisma.storeFollower.create({
-      data: { vendorId, userId: session.userId },
+    // Using the EXISTING StoreFollower model
+    const existing = await prisma.storeFollower.findUnique({
+      where: { userId_vendorId: { userId: session.userId, vendorId } }
     });
-    revalidatePath(`/brand/${vendorSlug}`);
-    return { success: true, followed: true };
+
+    if (existing) {
+      await prisma.storeFollower.delete({ where: { id: existing.id } });
+    } else {
+      await prisma.storeFollower.create({ data: { userId: session.userId, vendorId } });
+    }
+
+    revalidatePath(`/vendor/store`);
+    return { success: true, isFollowing: !existing };
+  } catch (error: any) {
+    console.error("Follow error:", error);
+    return { error: error.message || "Failed to toggle follow." };
   }
 }
-
 export async function isFollowingStore(vendorId: string) {
-  const session = await getSession();
-  if (!session) return false;
-  const existing = await prisma.storeFollower.findUnique({
-    where: { vendorId_userId: { vendorId, userId: session.userId } },
-  });
-  return !!existing;
+  try {
+    const session = await getSession();
+    if (!session?.userId) return false;
+    const follow = await prisma.storeFollower.findUnique({
+      where: { userId_vendorId: { userId: session.userId, vendorId } }
+    });
+    return !!follow;
+  } catch (error) {
+    return false;
+  }
 }

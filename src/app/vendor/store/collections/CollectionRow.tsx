@@ -51,7 +51,7 @@ export function CollectionRow({ collection }: { collection: any }) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Link href={`/vendor/store/collections/${collection.id}`}
+          <Link href={`/store/collections/${collection.id}`}
             className="h-9 px-3 rounded-md border border-border text-sm font-bold text-charcoal hover:bg-surface flex items-center gap-1">
             <Pencil size={14} /> Edit
           </Link>

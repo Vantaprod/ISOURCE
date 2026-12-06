@@ -210,22 +210,22 @@ model Category {
 }
 
 model Product {
-  brandName String?
-  isWholesale Boolean @default(false)
-  wholesaleTiers WholesalePriceTier[]
-  countryOfProduction String?
-  youtubeId String?
-  pickupAddress String?
-      color String?
-  size String?
-      colorFamily String?
-      weightKg Float?
-      highlights String?
-      model String?
-      manufacturer String?
-      warrantyDuration String?
-      warrantyTypes String[]
-      warrantyAddress String?
+  brandName            String?
+  isWholesale          Boolean                  @default(false)
+  wholesaleTiers       WholesalePriceTier[]
+  countryOfProduction  String?
+  youtubeId            String?
+  pickupAddress        String?
+  color                String?
+  size                 String?
+  colorFamily          String?
+  weightKg             Float?
+  highlights           String?
+  model                String?
+  manufacturer         String?
+  warrantyDuration     String?
+  warrantyTypes        String[]
+  warrantyAddress      String?
   id                   String                   @id @default(cuid())
   slug                 String                   @unique
   name                 String
@@ -1624,6 +1624,7 @@ model WholesalePriceTier {
   priceKobo Int
   createdAt DateTime @default(now())
 }
+
 model DeliveryRequest {
   id             String   @id @default(cuid())
   orderId        String

@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
-import { BackToDashboard } from "@/components/layout/BackToDashboard";
-import { AccountSidebar } from "@/components/layout/AccountSidebar";
+import { Heart, BackToDashboard } from "@/components/layout/BackToDashboard";
+import { Heart, AccountSidebar } from "@/components/layout/AccountSidebar";
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -104,7 +104,7 @@ export default async function VendorDashboardPage({ searchParams }: { searchPara
             <p className="text-slate-500 mt-1">Welcome back! Here is what is happening with your store.</p>
           </div>
           <div className="flex items-center gap-3">
-            <Link href={`/vendor/store/${vendor.slug}`} className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
+            <Link href={`/store/${vendor.slug}`} className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
               View Store
             </Link>
             <Link href="/vendor/products/new" className="px-4 py-2 bg-[#f97316] rounded-lg text-sm font-medium text-white hover:bg-orange-600 transition-colors shadow-sm flex items-center gap-2">

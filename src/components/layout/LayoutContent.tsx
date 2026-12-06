@@ -11,7 +11,8 @@ export function LayoutContent({ children, isDashboard }: { children: React.React
   const isAuthPage = pathname === "/login" || pathname === "/register" || pathname === "/sign-in";
   const isAdminPage = pathname.startsWith("/admin");
   const isVendorPage = pathname.startsWith("/vendor");
-  const isTrackPage = pathname.startsWith("/track");`r`n  const isAccountPage = pathname.startsWith("/account");
+  const isTrackPage = pathname.startsWith("/track");
+  const isAccountPage = pathname.startsWith("/account");
   const hideChrome = isDashboard || isAuthPage || isAdminPage || isVendorPage || isTrackPage || isAccountPage;
 
   return (

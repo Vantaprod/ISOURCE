@@ -1,6 +1,7 @@
 import { FeaturedProducts, SponsoredBanner } from "@/components/advertising/FeaturedAndBanner";
 import Link from "next/link";
 import { Hero } from "@/components/home/Hero";
+import { DiscoverBusinesses } from "@/components/home/DiscoverBusinesses";
 import { CategoryStrip } from "@/components/home/CategoryStrip";
 import { InfiniteProductFeed } from "@/components/home/InfiniteProductFeed";
 import { FlashDealsSection } from "@/components/home/FlashDealsSection";
@@ -30,6 +31,7 @@ export default async function HomePage() {
     <div className="mx-auto max-w-[1440px] px-4">
       <Hero />
       <CategoryStrip />
+      <DiscoverBusinesses />
       <SponsoredBanner />
       <OccasionOffersSection />
       <InfiniteProductFeed />

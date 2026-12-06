@@ -1,43 +1,39 @@
 "use client";
-import { useState } from "react";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Heart } from "lucide-react";
 import { toggleFollowStore } from "@/app/actions/store-follow";
-import { Heart, Loader2 } from "lucide-react";
 
-export function FollowButton({
-  vendorId,
-  vendorSlug,
-  initialFollowing,
-}: {
-  vendorId: string;
-  vendorSlug: string;
-  initialFollowing: boolean;
-}) {
-  const [following, setFollowing] = useState(initialFollowing);
-  const [loading, setLoading] = useState(false);
+export function FollowButton({ vendorId, initialIsFollowing }: { vendorId: string, initialIsFollowing: boolean }) {
+  const [isFollowing, setIsFollowing] = useState(initialIsFollowing);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
 
-  async function handleClick() {
-    setLoading(true);
-    const res = await toggleFollowStore(vendorId, vendorSlug);
-    if (res.success) setFollowing(res.followed ?? false);
-    setLoading(false);
-  }
+  const handleFollow = () => {
+    startTransition(async () => {
+      const res = await toggleFollowStore(vendorId);
+      if (res.success) {
+        setIsFollowing(res.isFollowing!);
+        router.refresh(); // Refreshes the follower count on the page
+      } else {
+        alert(res.error || "Please log in to follow.");
+      }
+    });
+  };
 
   return (
-    <button
-      onClick={handleClick}
-      disabled={loading}
-      className={`h-10 px-5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors ${
-        following
-          ? "bg-surface border border-border text-charcoal hover:bg-border/50"
-          : "bg-charcoal text-white hover:bg-black"
+    <button 
+      onClick={handleFollow}
+      disabled={isPending}
+      className={`px-6 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50 ${
+        isFollowing 
+          ? "bg-slate-100 text-slate-700 hover:bg-slate-200" 
+          : "bg-[#f97316] text-white hover:bg-orange-600"
       }`}
     >
-      {loading ? (
-        <Loader2 size={16} className="animate-spin" />
-      ) : (
-        <Heart size={16} className={following ? "fill-primary text-primary" : ""} />
-      )}
-      {following ? "Following" : "Follow Store"}
+      <Heart className={`h-4 w-4 ${isFollowing ? "fill-current" : ""}`} /> 
+      {isPending ? "Loading..." : isFollowing ? "Following" : "Follow Store"}
     </button>
   );
 }
