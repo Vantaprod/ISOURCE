@@ -16,87 +16,102 @@ export async function POST(req: Request) {
 
     const signature = req.headers.get("x-paystack-signature");
 
-    // 1. Verify the request actually came from Paystack
     if (hash !== signature) {
-      console.warn("[Paystack Webhook] Invalid signature detected");
+      console.warn("[Paystack Webhook] Invalid signature");
       return NextResponse.json({ status: "unauthorized" }, { status: 401 });
     }
 
     const event = JSON.parse(body);
 
-    // 2. Handle successful charge
-    if (event.event === "charge.success") {
-      const reference = event.data.reference;
-      const amountKobo = BigInt(event.data.amount);
+    if (event.event !== "charge.success") {
+      return NextResponse.json({ status: "ignored" });
+    }
 
-      // Find the payment record created during checkout
-      const payment = await prisma.financePayment.findUnique({
-        where: { reference },
+    const reference = event.data.reference;
+    const amountKobo = BigInt(event.data.amount);
+
+    // 1. Fetch payment + guard amount mismatch
+    const payment = await prisma.financePayment.findUnique({ where: { reference } });
+    if (!payment) {
+      console.warn("[Paystack Webhook] Payment not found for ref:", reference);
+      return NextResponse.json({ status: "not_found" });
+    }
+
+    if (BigInt(payment.amountKobo) !== amountKobo) {
+      console.error(
+        `[Paystack Webhook] AMOUNT MISMATCH ref=${reference} expected=${payment.amountKobo} got=${amountKobo}`
+      );
+      // Do not mark as paid. Return 200 so Paystack doesn't retry forever —
+      // this needs manual investigation, not retries.
+      return NextResponse.json({ status: "amount_mismatch" });
+    }
+
+    // 2. Idempotency — transaction does the state flip atomically
+    if (payment.status === "SUCCESSFUL") {
+      return NextResponse.json({ status: "already_processed" });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.financePayment.update({
+        where: { id: payment.id },
+        data: { status: "SUCCESSFUL", paidAt: new Date() },
       });
 
-      // Idempotency: If payment doesn't exist or is already successful, ignore
-      if (!payment || payment.status === "SUCCESSFUL") {
-        return NextResponse.json({ status: "success" });
+      await tx.financeVendorOrder.updateMany({
+        where: { orderId: payment.orderId },
+        data: { status: "PROCESSING" },
+      });
+
+      // ✅ B2 FIX: sync customer-facing order status
+      await tx.order.update({
+        where: { id: payment.orderId },
+        data: { status: "PROCESSING" },
+      });
+    });
+
+    // 3. Side effects outside the transaction (they may take seconds)
+    try {
+      await generateFinanceDeliveriesForOrder(payment.orderId);
+    } catch (err) {
+      console.error("[Paystack Webhook] Delivery generation failed:", err);
+    }
+
+    // 4. Emails — best-effort
+    try {
+      const customer = await prisma.user.findUnique({ where: { id: payment.customerId } });
+      const vendorOrders = await prisma.financeVendorOrder.findMany({
+        where: { orderId: payment.orderId },
+        include: { vendor: { include: { user: true } } } as any,
+      });
+
+      if (customer?.email) {
+        await sendEmail({
+          to: customer.email,
+          subject: `Order Confirmed - ${payment.orderId}`,
+          react: OrderConfirmation({
+            customerName: customer.name || "Customer",
+            orderId: payment.orderId,
+            totalKobo: Number(amountKobo),
+          }),
+        });
       }
 
-      // 3. Update Payment Status
-      await prisma.financePayment.update({
-        where: { id: payment.id },
-        data: {
-          status: "SUCCESSFUL",
-          paidAt: new Date(),
-          // rawResponse: event.data,
-        },
-      });
-
-      // 4. Update the FinanceVendorOrders to PAID
-      await prisma.financeVendorOrder.updateMany({
-        where: { orderId: payment.orderId },
-        data: { status: "PROCESSING" }, // or whatever status means "paid and ready to ship"
-      });
-
-      // 5. Generate Deliveries
-      await generateFinanceDeliveriesForOrder(payment.orderId);
-
-      // 6. Send Emails
-      try {
-        const customer = await prisma.user.findUnique({ where: { id: payment.customerId } });
-        const vendorOrders = await prisma.financeVendorOrder.findMany({
-          where: { orderId: payment.orderId },
-          include: { vendor: { include: { user: true } } } as any,
-        });
-
-        // Email Customer
-        if (customer?.email) {
+      for (const vo of vendorOrders) {
+        const email = (vo as any).vendor?.user?.email;
+        if (email) {
           await sendEmail({
-            to: customer.email,
-            subject: `Order Confirmed - ${payment.orderId}`,
-            react: OrderConfirmation({
-              customerName: customer.name || "Customer",
-              orderId: payment.orderId,
-              totalKobo: Number(amountKobo),
+            to: email,
+            subject: `New Order Received - ${vo.orderNumber}`,
+            react: VendorNewOrder({
+              vendorName: (vo as any).vendor.name,
+              orderNumber: vo.orderNumber,
+              vendorNetKobo: Number(vo.vendorNetKobo),
             }),
           });
         }
-
-        // Email Vendors
-        for (const vo of vendorOrders) {
-          if ((vo as any).vendor?.user?.email) {
-            await sendEmail({
-              to: (vo as any).vendor.user.email,
-              subject: `New Order Received - ${vo.orderNumber}`,
-              react: VendorNewOrder({
-                vendorName: (vo as any).vendor.name,
-                orderNumber: vo.orderNumber,
-                vendorNetKobo: Number(vo.vendorNetKobo),
-              }),
-            });
-          }
-        }
-      } catch (emailErr) {
-        console.error("Failed to send post-payment emails:", emailErr);
-        // We don't throw, so the webhook still returns 200 OK
       }
+    } catch (emailErr) {
+      console.error("[Paystack Webhook] Email failed:", emailErr);
     }
 
     return NextResponse.json({ status: "success" });

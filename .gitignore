@@ -57,3 +57,8 @@ next-env.d.ts
 
 # Isource lock files
 .locked/
+
+# Local scratch scripts
+*.ps1
+*.cjs
+prisma/*.bak_*
