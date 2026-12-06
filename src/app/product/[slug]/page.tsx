@@ -1,3 +1,4 @@
+import { MoreFromSeller } from "@/components/product/MoreFromSeller";
 import { ReviewForm } from "@/components/product/ReviewForm";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
@@ -186,7 +187,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       {/* FULL WIDTH REVIEWS SECTION */}
       <div className="mt-16 px-4 md:px-8">
-        <h2 className="text-xl font-extrabold text-charcoal mb-6">Customer Reviews</h2>
+        <MoreFromSeller vendorId={product.vendorId} currentProductId={product.id} />
+<h2 className="text-xl font-extrabold text-charcoal mb-6">Customer Reviews</h2>
         <ReviewHighlights rating={product.rating} reviewCount={product.reviewCount} categorySlug={product.category?.slug || ""} />
         
         {session && (
