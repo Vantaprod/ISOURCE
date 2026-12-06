@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminRefundsPage() {
   const refunds = await prisma.financeRefund.findMany({
     include: {
-      vendorOrder: { include: { vendor: true } },
+      vendorOrder: true,
       payment: { include: { allocations: true } },
     },
     orderBy: { createdAt: "desc" },
