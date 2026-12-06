@@ -89,6 +89,9 @@ export async function approveRefund(refundId: string) {
       if (vo.subtotalKobo > 0n) {
         commissionReversalKobo =
           (vo.commissionKobo * refund.amountKobo) / vo.subtotalKobo;
+        if (commissionReversalKobo > vo.commissionKobo) {
+          commissionReversalKobo = vo.commissionKobo;
+        }
       } else {
         commissionReversalKobo = vo.commissionKobo;
       }
