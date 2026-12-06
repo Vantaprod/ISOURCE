@@ -77,6 +77,25 @@ export async function approveRefund(refundId: string) {
   const pending = accounts.find(a => a.code === "2000")!;
   const commission = accounts.find(a => a.code === "4000")!;
 
+  // Pro-rata commission reversal — reverse only the commission attributable
+  // to the refunded amount, not the whole vendor order's commission.
+  let commissionReversalKobo = BigInt(0);
+  if (refund.vendorOrderId) {
+    const vo = await prisma.financeVendorOrder.findUnique({
+      where: { id: refund.vendorOrderId },
+      select: { subtotalKobo: true, commissionKobo: true },
+    });
+    if (vo) {
+      if (vo.subtotalKobo > 0n) {
+        commissionReversalKobo =
+          (vo.commissionKobo * refund.amountKobo) / vo.subtotalKobo;
+      } else {
+        commissionReversalKobo = vo.commissionKobo;
+      }
+    }
+  }
+  const vendorDebitKobo = refund.amountKobo - commissionReversalKobo;
+
   try {
     const { postJournal } = await import("@/modules/ledger/ledger.service");
     await postJournal({
@@ -86,8 +105,8 @@ export async function approveRefund(refundId: string) {
       sourceId: refund.id,
       description: `Refund approved for order ${refund.vendorOrder?.orderNumber}`,
       entries: [
-        { accountId: pending.id, direction: "DEBIT", amountKobo: refund.amountKobo },
-        { accountId: commission.id, direction: "DEBIT", amountKobo: BigInt(0) }, // Simplified - would need commission split
+        { accountId: pending.id, direction: "DEBIT", amountKobo: vendorDebitKobo },
+        { accountId: commission.id, direction: "DEBIT", amountKobo: commissionReversalKobo },
         { accountId: clearing.id, direction: "CREDIT", amountKobo: refund.amountKobo },
       ].filter(e => e.amountKobo > 0n),
     });

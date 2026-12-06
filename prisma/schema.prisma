@@ -180,6 +180,14 @@ model Vendor {
   status           VendorStatus          @default(DRAFT)
   isIsource        Boolean               @default(false)
   location         String?
+    dispatchAddress      String?
+  dispatchCity         String?
+  dispatchState        String?
+  dispatchPhone        String?
+  offersPickup         Boolean  @default(false)
+  pickupInstructions   String?
+  fulfillmentMethods   String[] @default([])
+  deliveryNotes        String?
   commissionRate   Float                 @default(10)
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
