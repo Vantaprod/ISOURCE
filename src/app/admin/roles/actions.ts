@@ -20,6 +20,6 @@ export async function assignAdminRole(targetUserId: string, role: AdminRole) {
     create: { userId: targetUserId, role },
   });
 
-  await logAudit("ROLE_ASSIGNED", "AdminUser", targetUserId, { role });
+  await logAudit({ action: "ROLE_ASSIGNED", entityType: "AdminUser", entityId: targetUserId });
   revalidatePath("/admin/roles");
 }

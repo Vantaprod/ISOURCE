@@ -21,7 +21,7 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
 
   const vendorOrders = await prisma.financeVendorOrder.findMany({
     where: { orderId: order.id },
-    include: { items: true, delivery: true, vendor: true }
+    include: { items: true, delivery: true }
   });
 
   return (
@@ -78,7 +78,7 @@ export default async function OrderDetailsPage({ params }: { params: Promise<{ i
 
               <div className="mt-4 pt-4 border-t border-border/50 text-sm">
                 <p className="font-medium text-charcoal mb-2">Items in this shipment:</p>
-                {(vo as any).items.map(item => (
+                {(vo as any).items.map((item: any) => (
                   <div key={item.id} className="flex justify-between text-muted text-xs py-1">
                     <span>{item.productName} (x{item.quantity})</span>
                   </div>

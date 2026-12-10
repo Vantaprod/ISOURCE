@@ -18,7 +18,7 @@ export async function createSponsoredCampaign(formData: FormData) {
   const c = await prisma.sponsoredCampaign.create({
     data: { productId, budgetKobo, costPerClickKobo, startDate, endDate, priority, isActive: true },
   });
-  await logAudit("SPONSORED_CAMPAIGN_CREATED", "SponsoredCampaign", c.id, { productId, budgetKobo });
+  await logAudit({ action: "SPONSORED_CAMPAIGN_CREATED", entityType: "SponsoredCampaign", entityId: c.id });
   revalidatePath("/admin/sponsored");
 }
 
@@ -26,7 +26,7 @@ export async function toggleSponsored(id: string, isActive: boolean) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.sponsoredCampaign.update({ where: { id }, data: { isActive } });
-  await logAudit("SPONSORED_CAMPAIGN_TOGGLED", "SponsoredCampaign", id, { isActive });
+  await logAudit({ action: "SPONSORED_CAMPAIGN_TOGGLED", entityType: "SponsoredCampaign", entityId: id });
   revalidatePath("/admin/sponsored");
 }
 
@@ -34,6 +34,6 @@ export async function deleteSponsored(id: string) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.sponsoredCampaign.delete({ where: { id } });
-  await logAudit("SPONSORED_CAMPAIGN_DELETED", "SponsoredCampaign", id);
+  await logAudit({ action: "SPONSORED_CAMPAIGN_DELETED", entityType: "SponsoredCampaign", entityId: id });
   revalidatePath("/admin/sponsored");
 }

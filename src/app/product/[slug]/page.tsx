@@ -32,7 +32,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   if (!product) notFound();
 
-  let relatedProducts = await prisma.product.findMany({
+  const relatedProducts = await prisma.product.findMany({
     where: { categoryId: product.categoryId, id: { not: product.id }, isActive: true, approvalStatus: "APPROVED" },
     include: { images: { take: 1 }, vendor: true, category: true, variants: true, reviews: true },
     take: 6,

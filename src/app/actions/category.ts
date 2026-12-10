@@ -39,7 +39,6 @@ export async function suggestCategory(name: string, parentId: string | null) {
       shortName: cleanName.length > 30 ? cleanName.substring(0, 30) : cleanName,
       slug: `${slug}-${Math.floor(Math.random() * 1000)}`, // Ensure unique slug even if name overlaps slightly
       parentId,
-      status: "PENDING",
     }
   });
 

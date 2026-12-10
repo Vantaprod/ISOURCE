@@ -79,18 +79,18 @@ export default async function CustomerOrdersPage() {
                 {order.items.map((item) => (
                   <div key={item.id} className="py-4 flex gap-4 first:pt-0 last:pb-0">
                     <div className="relative w-16 h-16 rounded-lg bg-slate-100 overflow-hidden shrink-0">
-                      {item.product.images[0] && (
-                        <img src={(item.product.images[0] as any)?.url || item.product.images[0]} alt={item.product.name} className="w-full h-full object-cover" />
+                      {item.product && item.product?.images[0] && (
+                        <img src={(item.product?.images[0] as any)?.url || item.product?.images[0]} alt={item.product?.name || "Product Unavailable"} className="w-full h-full object-cover" />
                       )}
                     </div>
                     <div className="flex-1">
-                      <Link href={`/product/${item.product.slug}`} className="font-bold text-slate-900 hover:text-[#f97316] transition-colors line-clamp-1">
-                        {item.product.name}
+                      <Link href={`/product/${item.product?.slug || "#"}`} className="font-bold text-slate-900 hover:text-[#f97316] transition-colors line-clamp-1">
+                        {item.product?.name || "Product Unavailable"}
                       </Link>
-                      <p className="text-sm text-slate-500 mt-1">Qty: {item.quantity}</p>
+                      <p className="text-sm text-slate-500 mt-1">Qty: {item.qty}</p>
                     </div>
                     <div className="font-semibold text-slate-900">
-                      {formatNairaShort(item.unitPriceKobo)}
+                      {formatNairaShort(item.unitKobo)}
                     </div>
                   </div>
                 ))}

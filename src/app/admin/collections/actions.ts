@@ -15,7 +15,7 @@ export async function createCollection(formData: FormData) {
   const c = await prisma.collection.create({
     data: { name, slug: slugify(name) + "-" + Date.now().toString().slice(-4), description: description || null, imageUrl: imageUrl || null },
   });
-  await logAudit("COLLECTION_CREATED", "Collection", c.id, { name });
+  await logAudit({ action: "COLLECTION_CREATED", entityType: "Collection", entityId: c.id });
   revalidatePath("/admin/collections");
 }
 
@@ -27,7 +27,7 @@ export async function updateCollection(id: string, formData: FormData) {
   const imageUrl = formData.get("imageUrl") as string;
   const isActive = formData.get("isActive") === "on";
   await prisma.collection.update({ where: { id }, data: { name, description: description || null, imageUrl: imageUrl || null, isActive } });
-  await logAudit("COLLECTION_UPDATED", "Collection", id, { name });
+  await logAudit({ action: "COLLECTION_UPDATED", entityType: "Collection", entityId: id });
   revalidatePath("/admin/collections");
   revalidatePath(`/admin/collections/${id}/edit`);
   revalidatePath("/collection", "layout");
@@ -38,7 +38,7 @@ export async function deleteCollection(id: string) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.collection.delete({ where: { id } });
-  await logAudit("COLLECTION_DELETED", "Collection", id);
+  await logAudit({ action: "COLLECTION_DELETED", entityType: "Collection", entityId: id });
   revalidatePath("/admin/collections");
   revalidatePath("/collection", "layout");
 }

@@ -21,7 +21,7 @@ export async function createPromo(formData: FormData) {
     },
   });
 
-  await logAudit("PROMO_CREATED", "PromoBanner", undefined, { title: formData.get("title") });
+  await logAudit({ action: "PROMO_CREATED", entityType: "PromoBanner", entityId: undefined });
   revalidatePath("/");
   revalidatePath("/admin/studio/promos");
 }
@@ -44,7 +44,7 @@ export async function updatePromo(id: string, formData: FormData) {
     },
   });
 
-  await logAudit("PROMO_UPDATED", "PromoBanner", id);
+  await logAudit({ action: "PROMO_UPDATED", entityType: "PromoBanner", entityId: id });
   revalidatePath("/");
   revalidatePath("/admin/studio/promos");
 }
@@ -53,7 +53,7 @@ export async function deletePromo(id: string) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.promoBanner.delete({ where: { id } });
-  await logAudit("PROMO_DELETED", "PromoBanner", id);
+  await logAudit({ action: "PROMO_DELETED", entityType: "PromoBanner", entityId: id });
   revalidatePath("/");
   revalidatePath("/admin/studio/promos");
 }

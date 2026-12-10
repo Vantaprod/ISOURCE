@@ -10,8 +10,12 @@ export default async function AdminLogisticsPage() {
     prisma.financeDelivery.count({ where: { status: "PENDING" } }),
     prisma.financeDelivery.count({ where: { status: "IN_TRANSIT" } }),
     prisma.financeDelivery.count({ where: { status: "DELIVERED" } }),
-    prisma.financeDelivery.aggregate({ _sum: { shippingFeeKobo: true } }),
-  ]);
+    prisma.financeDelivery.aggregate({
+      _sum: {
+        shippingFeeKobo: true
+      }
+    }) // ✅ Fixed: removed the "select" wrapper
+  ]); // ✅ Fixed: restored the closing brackets
 
   const deliveries = await prisma.financeDelivery.findMany({
     include: { vendorOrder: { select: { orderNumber: true, vendorId: true } } },

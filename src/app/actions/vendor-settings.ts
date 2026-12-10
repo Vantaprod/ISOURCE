@@ -138,3 +138,47 @@ export async function updateVendorPassword(
     };
   }
 }
+
+const fulfillmentSchema = z.object({
+  dispatchAddress: z.string().min(10, "Address must be at least 10 characters"),
+  dispatchCity: z.string().min(2, "City is required"),
+  dispatchState: z.string().min(2, "State is required"),
+  dispatchPhone: z.string().min(10, "Valid phone number is required"),
+  offersPickup: z.boolean(),
+  pickupInstructions: z.string().optional(),
+  deliveryNotes: z.string().optional(),
+  fulfillmentMethods: z.array(z.string()).min(1, "Select at least one method"),
+});
+
+export async function updateVendorFulfillment(prevState: any, formData: FormData) {
+  try {
+    const session = await getSession();
+    if (!session?.userId) throw new Error("Unauthorized");
+    const vendor = await prisma.vendor.findUnique({ where: { userId: session.userId } });
+    if (!vendor) throw new Error("Vendor not found");
+
+    const rawData = {
+      dispatchAddress: formData.get("dispatchAddress") as string,
+      dispatchCity: formData.get("dispatchCity") as string,
+      dispatchState: formData.get("dispatchState") as string,
+      dispatchPhone: formData.get("dispatchPhone") as string,
+      offersPickup: formData.get("offersPickup") === "on",
+      pickupInstructions: formData.get("pickupInstructions") as string,
+      deliveryNotes: formData.get("deliveryNotes") as string,
+      fulfillmentMethods: formData.getAll("fulfillmentMethods") as string[],
+    };
+
+    const validated = fulfillmentSchema.parse(rawData);
+
+    await prisma.vendor.update({
+      where: { id: vendor.id },
+      data: validated,
+    });
+
+    revalidatePath("/vendor/settings/fulfillment");
+    return { success: true, message: "Fulfillment settings saved successfully!" };
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return { error: error.issues[0].message };
+    return { error: error.message || "Failed to save settings" };
+  }
+}

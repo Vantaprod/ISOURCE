@@ -21,7 +21,7 @@ export async function createCampaign(formData: FormData) {
       isActive: true,
     },
   });
-  await logAudit("CAMPAIGN_CREATED", "Campaign", c.id, { name: c.name });
+  await logAudit({ action: "CAMPAIGN_CREATED", entityType: "Campaign", entityId: c.id });
   revalidatePath("/admin/campaigns");
   revalidatePath("/");
 }
@@ -41,7 +41,7 @@ export async function updateCampaign(id: string, formData: FormData) {
       isActive: formData.get("isActive") === "on",
     },
   });
-  await logAudit("CAMPAIGN_UPDATED", "Campaign", id);
+  await logAudit({ action: "CAMPAIGN_UPDATED", entityType: "Campaign", entityId: id });
   revalidatePath("/admin/campaigns");
   revalidatePath(`/admin/campaigns/${id}/edit`);
   revalidatePath("/");
@@ -51,7 +51,7 @@ export async function deleteCampaign(id: string) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.campaign.delete({ where: { id } });
-  await logAudit("CAMPAIGN_DELETED", "Campaign", id);
+  await logAudit({ action: "CAMPAIGN_DELETED", entityType: "Campaign", entityId: id });
   revalidatePath("/admin/campaigns");
   revalidatePath("/");
 }

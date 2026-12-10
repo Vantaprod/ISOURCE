@@ -15,7 +15,7 @@ export async function GET() {
     }
     
     // Ensure Lithium exists
-    let solar = await prisma.category.findFirst({ where: { slug: "solar-power" } });
+    const solar = await prisma.category.findFirst({ where: { slug: "solar-power" } });
     if (solar) {
       const lithium = await prisma.category.findFirst({ where: { slug: "lithium-batteries" } });
       if (!lithium) {

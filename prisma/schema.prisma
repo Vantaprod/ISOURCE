@@ -488,6 +488,10 @@ model SiteSetting {
   id        String   @id @default("singleton")
   data      Json
   updatedAt DateTime @updatedAt
+
+  heroImageUrl   String?
+  bundleImageUrl String?
+  helpImageUrl   String?
 }
 
 model VendorLedgerEntry {
@@ -621,6 +625,7 @@ model HeroBanner {
   campaigns Campaign[]
 
   @@index([isActive, position])
+  link String?
 }
 
 model HomepageSection {

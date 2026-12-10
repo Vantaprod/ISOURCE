@@ -18,7 +18,7 @@ export async function createSection(formData: FormData) {
     data: { title, subtitle: subtitle || null, type, position, isVisible: true },
   });
 
-  await logAudit("SECTION_CREATED", "HomepageSection", section.id, { title, type });
+  await logAudit({ action: "SECTION_CREATED", entityType: "HomepageSection", entityId: section.id });
   revalidatePath("/");
   revalidatePath("/admin/studio/sections");
 }
@@ -27,7 +27,7 @@ export async function toggleSection(id: string, isVisible: boolean) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.homepageSection.update({ where: { id }, data: { isVisible } });
-  await logAudit("SECTION_TOGGLED", "HomepageSection", id, { isVisible });
+  await logAudit({ action: "SECTION_TOGGLED", entityType: "HomepageSection", entityId: id });
   revalidatePath("/");
   revalidatePath("/admin/studio/sections");
 }
@@ -36,7 +36,7 @@ export async function deleteSection(id: string) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.homepageSection.delete({ where: { id } });
-  await logAudit("SECTION_DELETED", "HomepageSection", id);
+  await logAudit({ action: "SECTION_DELETED", entityType: "HomepageSection", entityId: id });
   revalidatePath("/");
   revalidatePath("/admin/studio/sections");
 }

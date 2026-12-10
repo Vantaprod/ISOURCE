@@ -64,7 +64,7 @@ export async function approveCampaign(id: string) {
   await prisma.sponsoredApproval.create({
     data: { campaignId: id, action: "APPROVED", actorId: session.userId },
   });
-  await logAudit("SPONSORED_APPROVED", "SponsoredCampaign", id, {});
+  await logAudit({ action: "SPONSORED_APPROVED", entityType: "SponsoredCampaign", entityId: id });
   revalidatePath("/admin/advertising");
   revalidatePath("/admin/advertising/campaigns");
 }
@@ -78,7 +78,7 @@ export async function rejectCampaign(id: string, note: string) {
   await prisma.sponsoredApproval.create({
     data: { campaignId: id, action: "REJECTED", actorId: session.userId, note },
   });
-  await logAudit("SPONSORED_REJECTED", "SponsoredCampaign", id, { note });
+  await logAudit({ action: "SPONSORED_REJECTED", entityType: "SponsoredCampaign", entityId: id });
   revalidatePath("/admin/advertising");
   revalidatePath("/admin/advertising/campaigns");
 }
@@ -120,7 +120,7 @@ export async function approveFeatured(id: string) {
     where: { id },
     data: { status: "ACTIVE", approvedById: session.userId, approvedAt: new Date() },
   });
-  await logAudit("FEATURED_APPROVED", "FeaturedPlacement", id, {});
+  await logAudit({ action: "FEATURED_APPROVED", entityType: "FeaturedPlacement", entityId: id });
   revalidatePath("/admin/advertising/featured");
 }
 
@@ -152,6 +152,6 @@ export async function rejectFeatured(id: string) {
     });
   }
 
-  await logAudit("FEATURED_REJECTED", "FeaturedPlacement", id, {});
+  await logAudit({ action: "FEATURED_REJECTED", entityType: "FeaturedPlacement", entityId: id });
   revalidatePath("/admin/advertising/featured");
 }

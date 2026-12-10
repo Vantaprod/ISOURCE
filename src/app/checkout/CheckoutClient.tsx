@@ -1,26 +1,38 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useCart } from "@/context/CartContext";
 import { processCheckout } from "@/app/actions/checkout";
+import { getShippingQuote } from "@/app/actions/shipping";
+import { initializePayment } from "@/app/actions/payment";
 import { formatNairaShort } from "@/lib/format";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Truck, Store, MapPin } from "lucide-react";
+import Link from "next/link";
+import { Truck, Store, MapPin, Loader2, ShoppingBag } from "lucide-react";
 
-export default function CheckoutClient({ allProducts }: { allProducts: any[] }) {
-  const { lines, ready, clear } = useCart();
+const NIGERIAN_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
+
+export default function CheckoutClient({ allProducts = [] }: { allProducts: any[] }) {
+  const { lines = [], ready, clear } = useCart();
   const router = useRouter();
+  
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [deliveryType, setDeliveryType] = useState<"DELIVERY" | "PICKUP" | null>(null);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("Lagos");
   const [phone, setPhone] = useState("");
+
+  // Shipping Quote State
+  const [shippingQuotes, setShippingQuotes] = useState<{ vendorId: string; vendorName: string; feeKobo: number }[]>([]);
+  const [shippingLoading, setShippingLoading] = useState(false);
+  const [shippingError, setShippingError] = useState<string | null>(null);
 
   const detailed = useMemo(() => {
     return lines.flatMap((line) => {
@@ -49,13 +61,51 @@ export default function CheckoutClient({ allProducts }: { allProducts: any[] }) 
   }, [detailed]);
 
   const subtotalKobo = detailed.reduce((s, l) => s + l.lineTotalKobo, 0);
-  
-  const shippingFeeKobo = deliveryType === "DELIVERY" ? (state === "Lagos" ? 200000 : 350000) : 0;
-  const totalKobo = subtotalKobo + shippingFeeKobo;
+
+  // Fetch shipping quotes dynamically when state or cart changes
+  useEffect(() => {
+    async function fetchShipping() {
+      if (deliveryType !== "DELIVERY" || detailed.length === 0) {
+        setShippingQuotes([]);
+        setShippingError(null);
+        return;
+      }
+      
+      setShippingLoading(true);
+      setShippingError(null);
+      
+      try {
+        const res = await getShippingQuote({
+          items: detailed.map(d => ({ productId: d.productId, quantity: d.qty })),
+          customerState: state
+        });
+
+        if (res.error) {
+          setShippingError(res.error);
+          setShippingQuotes([]);
+        } else if (res.ok) {
+          setShippingQuotes(res.quotes);
+        }
+      } catch (err) {
+        setShippingError("Failed to calculate shipping for this destination.");
+        setShippingQuotes([]);
+      } finally {
+        setShippingLoading(false);
+      }
+    }
+    fetchShipping();
+  }, [deliveryType, state, detailed]);
+
+  const totalShippingKobo = deliveryType === "DELIVERY" ? shippingQuotes.reduce((sum, q) => sum + q.feeKobo, 0) : 0;
+  const totalKobo = subtotalKobo + totalShippingKobo;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!deliveryType) return;
+    if (deliveryType === "DELIVERY" && shippingError) {
+      setError(shippingError);
+      return;
+    }
     
     setSubmitting(true);
     setError(null);
@@ -67,22 +117,40 @@ export default function CheckoutClient({ allProducts }: { allProducts: any[] }) 
       const res = await processCheckout({
         items: detailed.map(d => ({ productId: d.productId, quantity: d.qty, variantId: d.variantId })),
         customerState: state,
-        shippingFeeKobo,
+        shippingQuotes: deliveryType === "DELIVERY" ? shippingQuotes : [],
         shippingFirstName: firstName,
         shippingLastName: lastName,
         shippingAddress: address,
         shippingCity: city,
         shippingPhone: phone,
         deliveryType,
-        paymentMethod: paymentMethod === "pay-on-pickup" ? "PAY_ON_PICKUP" : "PAYSTACK"
+        paymentMethod: paymentMethod === "pay-on-pickup" ? "MANUAL" : "PAYSTACK"
       });
 
       if (res.error) {
         setError(res.error);
         setSubmitting(false);
-      } else if (res.success) {
-        clear();
-        router.push(`/checkout/confirmation/${res.orderNumber}`);
+      } else if (res.success && res.orderId) {
+        
+        if (paymentMethod === "pay-now") {
+          const payRes = await initializePayment({
+            orderId: res.orderId,
+            email: email,
+            amountKobo: totalKobo
+          });
+          
+          if (payRes.success && payRes.authorizationUrl) {
+            // ✅ THE FIX: Use 'replace' so the Back button skips this page and goes to /cart
+            window.location.replace(payRes.authorizationUrl); 
+          } else {
+            setError(payRes.error || "Failed to open payment gateway.");
+            setSubmitting(false);
+          }
+        } else {
+          // Manual / Pay on pickup orders are final immediately
+          clear(); 
+          router.push(`/checkout/confirmation/${res.orderNumber}`);
+        }
       }
     } catch (err: any) {
       setError("An unexpected error occurred.");
@@ -91,7 +159,26 @@ export default function CheckoutClient({ allProducts }: { allProducts: any[] }) 
   }
 
   if (!ready) return <div className="p-10 text-center">Loading...</div>;
-  if (detailed.length === 0) return <div className="p-10 text-center">Cart is empty</div>;
+
+  if (!lines || lines.length === 0 || detailed.length === 0) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-20 text-center">
+        <div className="bg-white p-10 rounded-2xl border border-slate-200 shadow-sm">
+          <ShoppingBag className="h-16 w-16 text-slate-300 mx-auto mb-4" />
+          <h1 className="text-2xl font-extrabold text-slate-900 mb-2">Your cart is empty</h1>
+          <p className="text-slate-500 mb-8">Looks like you haven't added anything to your cart yet, or your session expired.</p>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Link href="/cart" className="px-6 py-3 bg-white border border-slate-300 text-slate-700 rounded-lg font-bold hover:bg-slate-50 transition-colors">
+              Go back to cart
+            </Link>
+            <Link href="/" className="px-6 py-3 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 transition-colors shadow-sm">
+              Keep shopping
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!deliveryType) {
     return (
@@ -134,6 +221,10 @@ export default function CheckoutClient({ allProducts }: { allProducts: any[] }) 
                 <input required value={lastName} onChange={e => setLastName(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3" />
               </div>
               <div className="md:col-span-2">
+                <label className="block text-sm font-medium mb-1">Email Address *</label>
+                <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3" placeholder="you@example.com" />
+              </div>
+              <div className="md:col-span-2">
                 <label className="block text-sm font-medium mb-1">Phone Number *</label>
                 <input required value={phone} onChange={e => setPhone(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3" placeholder="08012345678" />
               </div>
@@ -154,10 +245,8 @@ export default function CheckoutClient({ allProducts }: { allProducts: any[] }) 
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">State *</label>
-                  <select value={state} onChange={e => setState(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3">
-                    <option value="Lagos">Lagos</option>
-                    <option value="Abuja">Abuja</option>
-                    <option value="Rivers">Rivers</option>
+                  <select value={state} onChange={e => setState(e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-3 bg-white">
+                    {NIGERIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
               </div>
@@ -203,8 +292,8 @@ export default function CheckoutClient({ allProducts }: { allProducts: any[] }) 
           )}
 
           <div className="pt-4 border-t border-slate-200">
-            <button type="submit" disabled={submitting} className="w-full h-12 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 disabled:opacity-50 text-lg">
-              {submitting ? "Processing..." : `Pay ${formatNairaShort(totalKobo)}`}
+            <button type="submit" disabled={submitting || (deliveryType === "DELIVERY" && shippingLoading)} className="w-full h-12 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 disabled:opacity-50 text-lg flex items-center justify-center gap-2">
+              {submitting ? "Processing..." : (shippingLoading ? <><Loader2 className="h-5 w-5 animate-spin" /> Calculating Shipping...</> : `Pay ${formatNairaShort(totalKobo)}`)}
             </button>
           </div>
         </form>
@@ -226,14 +315,40 @@ export default function CheckoutClient({ allProducts }: { allProducts: any[] }) 
             </li>
           ))}
         </ul>
+
         <div className="space-y-2 border-t border-slate-200 pt-3 text-sm">
-          <div className="flex justify-between text-slate-500"><span>Subtotal</span><span>{formatNairaShort(subtotalKobo)}</span></div>
           <div className="flex justify-between text-slate-500">
-            <span>{deliveryType === "PICKUP" ? "Pickup" : "Delivery"}</span>
-            <span>{shippingFeeKobo === 0 ? "Free" : formatNairaShort(shippingFeeKobo)}</span>
+            <span>Subtotal</span>
+            <span>{formatNairaShort(subtotalKobo)}</span>
           </div>
-          <div className="flex justify-between font-bold text-base pt-2 border-t border-slate-200 mt-2">
-            <dt>Total</dt><dd className="text-[#f97316]">{formatNairaShort(totalKobo)}</dd>
+          
+          {deliveryType === "DELIVERY" && (
+            <div className="space-y-2">
+              {shippingLoading ? (
+                 <div className="flex justify-between text-slate-500"><span>Shipping</span><span>Calculating...</span></div>
+              ) : shippingError ? (
+                 <div className="text-red-500 text-sm font-medium">{shippingError}</div>
+              ) : shippingQuotes.length > 0 ? (
+                 shippingQuotes.map((q) => (
+                  <div key={q.vendorId} className="flex justify-between text-slate-500">
+                    <span className="truncate pr-2">Shipping ({q.vendorName})</span>
+                    <span className="whitespace-nowrap">{formatNairaShort(q.feeKobo)}</span>
+                  </div>
+                 ))
+              ) : null}
+            </div>
+          )}
+
+          {deliveryType === "PICKUP" && (
+            <div className="flex justify-between text-slate-500">
+              <span>Pickup</span>
+              <span>Free</span>
+            </div>
+          )}
+
+          <div className="flex justify-between font-bold text-base pt-3 border-t border-slate-200 mt-2">
+            <dt>Total</dt>
+            <dd className="text-[#f97316]">{formatNairaShort(totalKobo)}</dd>
           </div>
         </div>
       </aside>

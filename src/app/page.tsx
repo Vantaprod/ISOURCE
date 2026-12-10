@@ -1,7 +1,6 @@
 import { FeaturedProducts, SponsoredBanner } from "@/components/advertising/FeaturedAndBanner";
 import Link from "next/link";
 import { Hero } from "@/components/home/Hero";
-import { DiscoverBusinesses } from "@/components/home/DiscoverBusinesses";
 import { CategoryStrip } from "@/components/home/CategoryStrip";
 import { InfiniteProductFeed } from "@/components/home/InfiniteProductFeed";
 import { FlashDealsSection } from "@/components/home/FlashDealsSection";
@@ -31,13 +30,12 @@ export default async function HomePage() {
     <div className="mx-auto max-w-[1440px] px-4">
       <Hero />
       <CategoryStrip />
-      <DiscoverBusinesses />
       <SponsoredBanner />
       <OccasionOffersSection />
       <InfiniteProductFeed />
       <div className="hidden md:block">
         <FeaturedProducts />
-        <FlashDealsSection {...({ products: flashDeals } as any)} />
+        <FlashDealsSection />
         <FeaturedBrands />
         <PromoBanners />
         <section className="px-4 py-6">
@@ -46,7 +44,7 @@ export default async function HomePage() {
             <Link href="/search" className="text-sm font-semibold text-primary hover:underline">View All →</Link>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            {bestSellers.slice(0, 5).map(p => <ProductCard key={p.id} product={p} />)}
+            {bestSellers.slice(0, 5).map(p => <ProductCard key={p.id} product={p as any} />)}
           </div>
         </section>
       </div>

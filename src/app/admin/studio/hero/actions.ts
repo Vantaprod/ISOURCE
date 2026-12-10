@@ -29,7 +29,7 @@ export async function createBanner(formData: FormData) {
     },
   });
 
-  await logAudit("BANNER_CREATED", "HeroBanner", banner.id, { title });
+  await logAudit({ action: "BANNER_CREATED", entityType: "HeroBanner", entityId: banner.id });
   revalidatePath("/");
   revalidatePath("/admin/studio/hero");
 }
@@ -38,7 +38,7 @@ export async function toggleBanner(id: string, isActive: boolean) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.heroBanner.update({ where: { id }, data: { isActive } });
-  await logAudit("BANNER_TOGGLED", "HeroBanner", id, { isActive });
+  await logAudit({ action: "BANNER_TOGGLED", entityType: "HeroBanner", entityId: id });
   revalidatePath("/");
   revalidatePath("/admin/studio/hero");
 }
@@ -47,7 +47,7 @@ export async function deleteBanner(id: string) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") throw new Error("Unauthorized");
   await prisma.heroBanner.delete({ where: { id } });
-  await logAudit("BANNER_DELETED", "HeroBanner", id);
+  await logAudit({ action: "BANNER_DELETED", entityType: "HeroBanner", entityId: id });
   revalidatePath("/");
   revalidatePath("/admin/studio/hero");
 }

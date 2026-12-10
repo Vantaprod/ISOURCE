@@ -15,7 +15,7 @@ export async function loginAction(prevState: any, formData: FormData) {
   try {
     // Fetch user — no relations (User model has no `vendor` or `brand` relation)
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return { error: "Account not found. Please check your email or create a new account." };
+    if (!user || !user.passwordHash) return { error: "Account not found. Please check your email or create a new account." };
 
     const isValid = await compare(password, user.passwordHash);
     if (!isValid) return { error: "Account not found. Please check your email or create a new account." };
@@ -28,8 +28,8 @@ export async function loginAction(prevState: any, formData: FormData) {
       try {
         const memberships = await prisma.membership.findMany({ where: { userId: user.id } });
         memberships.forEach((m: any) => {
-          if (m.brandId) workspaces.pssh({ id: m.brandId, type: "BRAND", name: "Brand Store" });
-          if (m.vendorId) workspaces.pssh({ id: m.vendorId, type: "VENDOR", name: "Vendor Store" });
+          if (m.brandId) workspaces.push({ id: m.brandId, type: "BRAND", name: "Brand Store" });
+          if (m.vendorId) workspaces.push({ id: m.vendorId, type: "VENDOR", name: "Vendor Store" });
         });
       } catch (e) {
         // Membership relation may differ — skip gracefslly

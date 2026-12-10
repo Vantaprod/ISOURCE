@@ -30,7 +30,7 @@ export default async function VendorDashboardPage({ searchParams }: { searchPara
   if (!vendor) redirect("/vendor/apply");
 
   const now = new Date();
-  let startDate = new Date();
+  const startDate = new Date();
   
   if (range === "7days") startDate.setDate(now.getDate() - 7);
   else if (range === "30days") startDate.setDate(now.getDate() - 30);
@@ -55,7 +55,7 @@ export default async function VendorDashboardPage({ searchParams }: { searchPara
       orderBy: { createdAt: 'desc' }
     }),
     prisma.productReview.findMany({
-      where: { product: { vendorId: vendor.id }, isPublished: true },
+      where: { product: { vendorId: vendor.id } },
       select: { rating: true }
     }),
     prisma.financeVendorOrder.count({ where: { vendorId: vendor.id } }),

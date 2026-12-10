@@ -1,21 +1,25 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { CheckCircle2, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatNairaShort } from "@/lib/format";
 import { PAYMENT_LABELS, DELIVERY_LABELS, type PaymentMethod, type DeliveryMethod } from "@/lib/checkout-schema";
+import { ClearCartOnSuccess } from "./ClearCartOnSuccess";
 
 export default async function ConfirmationPage({ params }: { params: Promise<{ orderNumber: string }> }) {
   const { orderNumber } = await params;
   
   const order = await prisma.order.findUnique({
     where: { orderNumber },
-    include: { items: true }
+    include: { items: true, payments: true }
   });
 
   if (!order) {
     notFound();
   }
+
+  // Check if the payment was successful (via Paystack)
+  const isPaid = order.payments?.some(p => p.status === "SUCCESSFUL") || order.paymentStatus === "SUCCESSFUL";
 
   // Map Prisma enum back to the frontend keys for display
   const paymentKeyMap: Record<string, PaymentMethod> = {
@@ -29,9 +33,12 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ o
 
   return (
     <div className="mx-auto max-w-[720px] px-4 py-8 md:py-12">
+      {/* ✅ This safely clears the cart ONLY when they reach this page */}
+      <ClearCartOnSuccess />
+
       <div className="text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10 text-success">
-          <CheckCircle2 size={32} />
+        <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${isPaid ? 'bg-green-100 text-green-600' : 'bg-amber-100 text-amber-600'}`}>
+          {isPaid ? <CheckCircle2 size={32} /> : <Clock size={32} />}
         </div>
         <h1 className="mt-4 text-2xl md:text-3xl font-bold">Order confirmed</h1>
         <p className="text-sm text-muted mt-1">
@@ -39,13 +46,15 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ o
         </p>
       </div>
 
-      <div className="mt-6 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-charcoal flex gap-2">
-        <AlertTriangle size={16} className="text-warning flex-shrink-0 mt-0.5" />
-        <div>
-          <strong className="text-warning">DEMO MODE — No payment processed.</strong>{" "}
-          This order is saved in the database, but no money was taken. To make this real, configure Paystack or Flutterwave.
+      {!isPaid && (
+        <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-charcoal flex gap-2">
+          <Clock size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <strong className="text-amber-800">Payment Pending.</strong>{" "}
+            Your order is saved. If you chose "Pay on Pickup", please bring your payment to the vendor. If you selected Paystack and abandoned it, your cart is still saved.
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="mt-6 rounded-lg border border-border bg-white">
         <div className="p-4 border-b border-border">
@@ -77,22 +86,25 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ o
           <p className="text-sm text-charcoal/80 mt-1">{order.shippingStreet}</p>
           <p className="text-sm text-charcoal/80">{order.shippingCity}, {order.shippingState}</p>
           <p className="text-sm text-charcoal/80 mt-1">{order.shippingPhone}</p>
-          <p className="text-sm text-charcoal/80">{order.guestEmail}</p>
           <p className="text-xs text-muted mt-2">{DELIVERY_LABELS[deliveryKey]?.label || order.deliveryMethod}</p>
         </div>
         <div className="rounded-lg border border-border bg-white p-4">
           <h3 className="text-xs uppercase tracking-wide text-muted mb-2">Payment</h3>
           <p className="text-sm font-medium text-charcoal">{PAYMENT_LABELS[paymentKey]?.label || order.paymentMethod}</p>
           <p className="text-xs text-muted mt-1">{PAYMENT_LABELS[paymentKey]?.description}</p>
-          <p className="text-xs text-muted mt-2">Status: <span className="font-semibold text-warning">Not paid (demo)</span></p>
+          <p className="text-xs text-muted mt-2">
+            Status: <span className={`font-semibold ${isPaid ? 'text-green-600' : 'text-amber-600'}`}>
+              {isPaid ? "Paid" : "Pending / Pay on Pickup"}
+            </span>
+          </p>
         </div>
       </div>
 
       <div className="mt-6 flex flex-col sm:flex-row gap-3">
-        <Link href="/" className="flex-1 h-11 rounded bg-primary text-white text-sm font-semibold inline-flex items-center justify-center hover:bg-primary-hover">
+        <Link href="/" className="flex-1 h-11 rounded bg-[#f97316] text-white text-sm font-semibold inline-flex items-center justify-center hover:bg-orange-600">
           Continue shopping
         </Link>
-        <Link href="/account" className="flex-1 h-11 rounded border border-border text-charcoal text-sm font-semibold hover:border-primary inline-flex items-center justify-center">
+        <Link href="/account" className="flex-1 h-11 rounded border border-slate-300 text-charcoal text-sm font-semibold hover:border-[#f97316] inline-flex items-center justify-center">
           View my orders
         </Link>
       </div>
