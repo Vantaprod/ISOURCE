@@ -61,10 +61,39 @@ export async function approveRefund(refundId: string) {
   if (!refund) throw new Error("Refund not found");
   if (refund.status === "SUCCESSFUL") throw new Error("Refund already processed");
 
-  // 1. Mark refund as successful (in production, this would trigger Paystack Refund API)
-  await prisma.financeRefund.update({
-    where: { id: refundId },
-    data: { status: "SUCCESSFUL", approvedBy: session.userId, processedAt: new Date() },
+  // 1. Mark refund as successful AND credit the customer's wallet
+  await prisma.$transaction(async (tx) => {
+    // Update refund status
+    await tx.financeRefund.update({
+      where: { id: refundId },
+      data: { status: "SUCCESSFUL", approvedBy: session.userId, processedAt: new Date() },
+    });
+
+    // Find the order/payment to get the customer ID
+    const payment = await tx.financePayment.findUnique({
+      where: { id: refund.paymentId },
+      select: { customerId: true }
+    });
+
+    if (payment && payment.customerId) {
+      // Credit the wallet
+      await tx.user.update({
+        where: { id: payment.customerId },
+        data: { walletBalanceKobo: { increment: refund.amountKobo } }
+      });
+
+      // Log the transaction
+      await tx.walletTransaction.create({
+        data: {
+          userId: payment.customerId,
+          amountKobo: refund.amountKobo,
+          type: "REFUND",
+          status: "SUCCESSFUL",
+          reference: `REF-${refund.reference}`,
+          description: `Refund for order ${refund.vendorOrder?.orderNumber || ''}`
+        }
+      });
+    }
   });
 
   // 2. Post reversal ledger entries

@@ -9,11 +9,11 @@ import { formatNairaShort } from "@/lib/format";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Truck, Store, MapPin, Loader2, ShoppingBag } from "lucide-react";
+import { Truck, Store, MapPin, Loader2, ShoppingBag, Wallet } from "lucide-react";
 
 const NIGERIAN_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 
-export default function CheckoutClient({ allProducts = [] }: { allProducts: any[] }) {
+export default function CheckoutClient({ allProducts = [], walletBalanceKobo = 0 }: { allProducts: any[], walletBalanceKobo: number }) {
   const { lines = [], ready, clear } = useCart();
   const router = useRouter();
   
@@ -28,8 +28,9 @@ export default function CheckoutClient({ allProducts = [] }: { allProducts: any[
   const [city, setCity] = useState("");
   const [state, setState] = useState("Lagos");
   const [phone, setPhone] = useState("");
+  
+  const [useWallet, setUseWallet] = useState(false);
 
-  // Shipping Quote State
   const [shippingQuotes, setShippingQuotes] = useState<{ vendorId: string; vendorName: string; feeKobo: number }[]>([]);
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState<string | null>(null);
@@ -62,7 +63,6 @@ export default function CheckoutClient({ allProducts = [] }: { allProducts: any[
 
   const subtotalKobo = detailed.reduce((s, l) => s + l.lineTotalKobo, 0);
 
-  // Fetch shipping quotes dynamically when state or cart changes
   useEffect(() => {
     async function fetchShipping() {
       if (deliveryType !== "DELIVERY" || detailed.length === 0) {
@@ -98,6 +98,9 @@ export default function CheckoutClient({ allProducts = [] }: { allProducts: any[
 
   const totalShippingKobo = deliveryType === "DELIVERY" ? shippingQuotes.reduce((sum, q) => sum + q.feeKobo, 0) : 0;
   const totalKobo = subtotalKobo + totalShippingKobo;
+  
+  const walletToUse = useWallet ? Math.min(walletBalanceKobo, totalKobo) : 0;
+  const remainingToPay = totalKobo - walletToUse;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -124,31 +127,40 @@ export default function CheckoutClient({ allProducts = [] }: { allProducts: any[
         shippingCity: city,
         shippingPhone: phone,
         deliveryType,
-        paymentMethod: paymentMethod === "pay-on-pickup" ? "MANUAL" : "PAYSTACK"
+        paymentMethod: paymentMethod === "pay-on-pickup" ? "MANUAL" : "PAYSTACK",
+        walletAmountKobo: walletToUse,
       });
 
       if (res.error) {
         setError(res.error);
         setSubmitting(false);
-      } else if (res.success && res.orderId) {
-        
+        return;
+      }
+
+      if (res.success && res.orderId) {
+        // If wallet fully covered, skip Paystack
+        if (!res.requiresPayment) {
+          clear();
+          router.push(`/checkout/confirmation/${res.orderNumber}`);
+          return;
+        }
+
+        // Partial or no wallet - go to Paystack for remaining amount
         if (paymentMethod === "pay-now") {
           const payRes = await initializePayment({
             orderId: res.orderId,
             email: email,
-            amountKobo: totalKobo
+            amountKobo: res.remainingKobo || remainingToPay
           });
           
           if (payRes.success && payRes.authorizationUrl) {
-            // ✅ THE FIX: Use 'replace' so the Back button skips this page and goes to /cart
-            window.location.replace(payRes.authorizationUrl); 
+            window.location.replace(payRes.authorizationUrl);
           } else {
             setError(payRes.error || "Failed to open payment gateway.");
             setSubmitting(false);
           }
         } else {
-          // Manual / Pay on pickup orders are final immediately
-          clear(); 
+          clear();
           router.push(`/checkout/confirmation/${res.orderNumber}`);
         }
       }
@@ -166,15 +178,10 @@ export default function CheckoutClient({ allProducts = [] }: { allProducts: any[
         <div className="bg-white p-10 rounded-2xl border border-slate-200 shadow-sm">
           <ShoppingBag className="h-16 w-16 text-slate-300 mx-auto mb-4" />
           <h1 className="text-2xl font-extrabold text-slate-900 mb-2">Your cart is empty</h1>
-          <p className="text-slate-500 mb-8">Looks like you haven't added anything to your cart yet, or your session expired.</p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/cart" className="px-6 py-3 bg-white border border-slate-300 text-slate-700 rounded-lg font-bold hover:bg-slate-50 transition-colors">
-              Go back to cart
-            </Link>
-            <Link href="/" className="px-6 py-3 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 transition-colors shadow-sm">
-              Keep shopping
-            </Link>
-          </div>
+          <p className="text-slate-500 mb-8">Add products to your cart to proceed.</p>
+          <Link href="/" className="px-6 py-3 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600">
+            Keep shopping
+          </Link>
         </div>
       </div>
     );
@@ -269,6 +276,36 @@ export default function CheckoutClient({ allProducts = [] }: { allProducts: any[
             </div>
           )}
 
+          {/* WALLET TOGGLE */}
+          {walletBalanceKobo > 0 && (
+            <div className="pt-4 border-t border-slate-200">
+              <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    checked={useWallet}
+                    onChange={(e) => setUseWallet(e.target.checked)}
+                    className="w-4 h-4 mt-1 text-[#f97316] focus:ring-[#f97316]"
+                  />
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <Wallet className="h-4 w-4 text-[#f97316]" />
+                      <p className="font-bold text-slate-900">Use Isource Wallet Balance</p>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Available: <span className="font-bold text-[#f97316]">{formatNairaShort(walletBalanceKobo)}</span>
+                      {useWallet && (
+                        <span className="ml-2">
+                          — Applying <span className="font-bold">{formatNairaShort(walletToUse)}</span> to this order
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </div>
+          )}
+
           {deliveryType === "PICKUP" && (
             <div className="pt-4 border-t border-slate-200">
               <h2 className="text-lg font-bold mb-4">Payment Method</h2>
@@ -292,8 +329,20 @@ export default function CheckoutClient({ allProducts = [] }: { allProducts: any[
           )}
 
           <div className="pt-4 border-t border-slate-200">
-            <button type="submit" disabled={submitting || (deliveryType === "DELIVERY" && shippingLoading)} className="w-full h-12 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 disabled:opacity-50 text-lg flex items-center justify-center gap-2">
-              {submitting ? "Processing..." : (shippingLoading ? <><Loader2 className="h-5 w-5 animate-spin" /> Calculating Shipping...</> : `Pay ${formatNairaShort(totalKobo)}`)}
+            <button 
+              type="submit" 
+              disabled={submitting || (deliveryType === "DELIVERY" && shippingLoading)} 
+              className="w-full h-12 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 disabled:opacity-50 text-lg flex items-center justify-center gap-2"
+            >
+              {submitting 
+                ? "Processing..." 
+                : (shippingLoading 
+                  ? <><Loader2 className="h-5 w-5 animate-spin" /> Calculating Shipping...</> 
+                  : remainingToPay > 0 
+                    ? `Pay ${formatNairaShort(remainingToPay)}` 
+                    : `Complete Order with Wallet`
+                )
+              }
             </button>
           </div>
         </form>
@@ -346,10 +395,23 @@ export default function CheckoutClient({ allProducts = [] }: { allProducts: any[
             </div>
           )}
 
+          {walletToUse > 0 && (
+            <div className="flex justify-between text-[#f97316] font-medium">
+              <span className="flex items-center gap-1">
+                <Wallet className="h-4 w-4" /> Wallet Credit
+              </span>
+              <span>-{formatNairaShort(walletToUse)}</span>
+            </div>
+          )}
+
           <div className="flex justify-between font-bold text-base pt-3 border-t border-slate-200 mt-2">
-            <dt>Total</dt>
-            <dd className="text-[#f97316]">{formatNairaShort(totalKobo)}</dd>
+            <dt>{walletToUse > 0 ? "Amount to Pay" : "Total"}</dt>
+            <dd className="text-[#f97316]">{formatNairaShort(remainingToPay)}</dd>
           </div>
+
+          {walletToUse > 0 && walletToUse < totalKobo && (
+            <p className="text-xs text-slate-500 mt-1">Wallet pays {formatNairaShort(walletToUse)} of {formatNairaShort(totalKobo)}</p>
+          )}
         </div>
       </aside>
     </div>

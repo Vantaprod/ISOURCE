@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { generateFinanceDeliveriesForOrder } from "./generate-deliveries";
 
 export async function processCheckout(data: { 
   items: any[], 
@@ -13,13 +14,17 @@ export async function processCheckout(data: {
   shippingCity: string,
   shippingPhone: string,
   deliveryType: "DELIVERY" | "PICKUP",
-  paymentMethod: string
+  paymentMethod: string,
+  walletAmountKobo?: number,
 }) {
   const session = await getSession();
   if (!session?.userId) return { error: "Please log in to checkout" };
 
   try {
-    const { items, customerState, shippingQuotes, shippingFirstName, shippingLastName, shippingAddress, shippingCity, shippingPhone, deliveryType, paymentMethod } = data;
+    const { 
+      items, customerState, shippingQuotes, shippingFirstName, shippingLastName,
+      shippingAddress, shippingCity, shippingPhone, deliveryType, paymentMethod, walletAmountKobo
+    } = data;
 
     let totalSubtotalKobo = 0;
     const totalShippingKobo = shippingQuotes.reduce((sum, q) => sum + q.feeKobo, 0);
@@ -41,20 +46,26 @@ export async function processCheckout(data: {
       totalSubtotalKobo += unitKobo * item.quantity;
       
       validatedItems.push({ 
-        productId: product.id, 
-        productName: product.name, 
-        vendorId: product.vendorId, 
-        quantity: item.quantity, 
-        unitKobo, 
-        lineTotal: unitKobo * item.quantity,
-        variantId: item.variantId || null,
-        sku: product.sku,
-        commissionRate: product.vendor.commissionRate // ✅ Grab the vendor's commission rate
+        productId: product.id, productName: product.name, vendorId: product.vendorId, 
+        quantity: item.quantity, unitKobo, lineTotal: unitKobo * item.quantity,
+        variantId: item.variantId || null, sku: product.sku, commissionRate: product.vendor.commissionRate
       });
     }
 
     const totalKobo = totalSubtotalKobo + totalShippingKobo;
     const orderNumber = `ORD-${Date.now()}`;
+
+    // Verify wallet balance
+    const user = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { walletBalanceKobo: true }
+    });
+    if (!user) return { error: "User not found" };
+
+    const requestedWallet = Math.max(0, Math.floor(walletAmountKobo || 0));
+    const walletAmount = Math.min(requestedWallet, Number(user.walletBalanceKobo), totalKobo);
+    const remainingKobo = totalKobo - walletAmount;
+    const walletCoversAll = remainingKobo === 0 && walletAmount > 0;
 
     const newOrder = await prisma.$transaction(async (tx) => {
       const order = await tx.order.create({
@@ -64,7 +75,7 @@ export async function processCheckout(data: {
           totalKobo,
           subtotalKobo: totalSubtotalKobo,
           deliveryKobo: totalShippingKobo,
-          status: "PENDING",
+          status: walletCoversAll ? "PROCESSING" : "PENDING",
           deliveryMethod: deliveryType === "PICKUP" ? "pickup" : "home-delivery",
           paymentMethod: paymentMethod as any,
           shippingFirstName,
@@ -73,21 +84,16 @@ export async function processCheckout(data: {
           shippingCity,
           shippingPhone,
           shippingState: customerState,
+          walletUsedKobo: BigInt(walletAmount),
         }
       });
 
       for (const item of validatedItems) {
         await tx.orderItem.create({
           data: { 
-            orderId: order.id, 
-            productId: item.productId, 
-            productName: item.productName, 
-            qty: item.quantity, 
-            unitKobo: item.unitKobo, 
-            lineTotalKobo: item.lineTotal,
-            vendorId: item.vendorId,
-            variantId: item.variantId,
-            sku: item.sku
+            orderId: order.id, productId: item.productId, productName: item.productName, 
+            qty: item.quantity, unitKobo: item.unitKobo, lineTotalKobo: item.lineTotal,
+            vendorId: item.vendorId, variantId: item.variantId, sku: item.sku
           }
         });
       }
@@ -101,22 +107,50 @@ export async function processCheckout(data: {
       for (const [vendorId, vendorItems] of Object.entries(vendorGroups) as [string, any[]][]) {
         const vendorSubtotal = vendorItems.reduce((sum, i) => sum + i.lineTotal, 0);
         const vendorShipping = shippingQuotes.find(q => q.vendorId === vendorId)?.feeKobo || 0;
-        
-        // ✅ Calculate commission and net earnings
         const commissionRate = vendorItems[0].commissionRate || 10;
         const commissionKobo = Math.round(vendorSubtotal * (commissionRate / 100));
         const vendorNetKobo = vendorSubtotal - commissionKobo;
         
         await tx.financeVendorOrder.create({
           data: { 
-            orderId: order.id, 
-            vendorId, 
-            orderNumber, 
-            subtotalKobo: vendorSubtotal, 
-            totalKobo: vendorSubtotal + vendorShipping, 
-            commissionKobo: BigInt(commissionKobo), // ✅ Added
-            vendorNetKobo: BigInt(vendorNetKobo),   // ✅ Added
-            status: "PENDING" 
+            orderId: order.id, vendorId, orderNumber, 
+            subtotalKobo: vendorSubtotal, totalKobo: vendorSubtotal + vendorShipping, 
+            commissionKobo: BigInt(commissionKobo), vendorNetKobo: BigInt(vendorNetKobo),
+            status: walletCoversAll ? "PROCESSING" : "PENDING"
+          }
+        });
+      }
+
+      // Deduct wallet if used
+      if (walletAmount > 0) {
+        await tx.user.update({
+          where: { id: session.userId },
+          data: { walletBalanceKobo: { decrement: BigInt(walletAmount) } }
+        });
+        
+        await tx.walletTransaction.create({
+          data: {
+            userId: session.userId,
+            amountKobo: BigInt(-walletAmount),
+            type: "PURCHASE",
+            status: "SUCCESSFUL",
+            reference: `WALLET-${orderNumber}`,
+            description: `Wallet payment for order ${orderNumber}`
+          }
+        });
+      }
+
+      // If fully covered, create manual FinancePayment record
+      if (walletCoversAll) {
+        await tx.financePayment.create({
+          data: {
+            orderId: order.id,
+            customerId: session.userId,
+            provider: "MANUAL",
+            status: "SUCCESSFUL",
+            reference: `WALLET-${orderNumber}`,
+            amountKobo: BigInt(totalKobo),
+            paidAt: new Date(),
           }
         });
       }
@@ -124,7 +158,23 @@ export async function processCheckout(data: {
       return order;
     });
 
-    return { success: true, orderNumber: newOrder.orderNumber, orderId: newOrder.id };
+    // Generate deliveries if fully paid by wallet (webhook won't fire)
+    if (walletCoversAll) {
+      try {
+        await generateFinanceDeliveriesForOrder(newOrder.id);
+      } catch (e) {
+        console.error("[processCheckout] Delivery generation failed:", e);
+      }
+    }
+
+    return { 
+      success: true, 
+      orderNumber: newOrder.orderNumber, 
+      orderId: newOrder.id,
+      walletUsedKobo: walletAmount,
+      remainingKobo,
+      requiresPayment: remainingKobo > 0,
+    };
   } catch (error: any) {
     console.error("Checkout failed:", error);
     return { error: error.message || "Failed to process checkout." };

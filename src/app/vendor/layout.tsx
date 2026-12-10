@@ -11,7 +11,7 @@ export default async function VendorLayout({ children }: { children: React.React
   
   // If not logged in, this will correctly redirect to the login page
   if (!session) {
-    redirect("/login");
+    redirect("/vendor/sign-in");
   }
 
   const vendor = await prisma.vendor.findUnique({

@@ -109,6 +109,9 @@ model User {
   notifications Notification[]
 
   @@index([email])
+
+  walletBalanceKobo BigInt @default(0)
+  walletTransactions WalletTransaction[]
 }
 
 model Brand {
@@ -401,6 +404,7 @@ model Order {
   payments             Payment[]
   shipments            Shipment[]
   refunds              Refund[]
+  walletUsedKobo BigInt @default(0)
 
   @@index([userId])
   @@index([status])
@@ -1659,4 +1663,18 @@ model DeliveryRequest {
   riderId        String?
   agreedFeeKobo  Int?
   createdAt      DateTime @default(now())
+}
+
+model WalletTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountKobo  BigInt
+  type        String   // "REFUND", "DEPOSIT", "PURCHASE"
+  status      String   @default("SUCCESSFUL")
+  reference   String   @unique
+  description String
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
