@@ -2,9 +2,8 @@
 
 import { useState, useRef } from "react";
 import { updateMediaPageImages } from "@/app/actions/admin-content";
-import { Loader2, UploadCloud, X, Image as ImageIcon } from "lucide-react";
+import { Loader2, UploadCloud, X } from "lucide-react";
 
-// Reusable Drag & Drop Component
 function ImageDropzone({ 
   name, 
   label, 
@@ -22,30 +21,7 @@ function ImageDropzone({
 
   const handleFile = (file: File) => {
     if (!file.type.startsWith("image/")) return;
-    const objectUrl = URL.createObjectURL(file);
-    setPreview(objectUrl);
-  };
-
-  const onDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const onDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFile(e.dataTransfer.files[0]);
-      // Sync the dropped file with the actual input
-      if (fileInputRef.current) {
-        fileInputRef.current.files = e.dataTransfer.files;
-      }
-    }
+    setPreview(URL.createObjectURL(file));
   };
 
   return (
@@ -56,12 +32,19 @@ function ImageDropzone({
       </div>
 
       <div 
-        className={`relative flex flex-col items-center justify-center w-full h-48 rounded-xl border-2 border-dashed transition-all duration-200 overflow-hidden ${
+        className={`relative flex flex-col items-center justify-center w-full h-40 rounded-xl border-2 border-dashed transition-all duration-200 overflow-hidden cursor-pointer ${
           isDragging ? "border-[#f97316] bg-orange-50" : "border-slate-300 bg-slate-50 hover:bg-slate-100"
         }`}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
+        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          if (e.dataTransfer.files?.length > 0) {
+            handleFile(e.dataTransfer.files[0]);
+            if (fileInputRef.current) fileInputRef.current.files = e.dataTransfer.files;
+          }
+        }}
         onClick={() => fileInputRef.current?.click()}
       >
         <input 
@@ -70,11 +53,7 @@ function ImageDropzone({
           ref={fileInputRef} 
           className="hidden" 
           accept="image/*" 
-          onChange={(e) => {
-            if (e.target.files && e.target.files.length > 0) {
-              handleFile(e.target.files[0]);
-            }
-          }}
+          onChange={(e) => e.target.files && handleFile(e.target.files[0])}
         />
 
         {preview ? (
@@ -99,9 +78,8 @@ function ImageDropzone({
           </>
         ) : (
           <div className="flex flex-col items-center justify-center pt-5 pb-6 text-slate-500 pointer-events-none">
-            <UploadCloud className={`w-10 h-10 mb-3 ${isDragging ? "text-[#f97316]" : "text-slate-400"}`} />
-            <p className="mb-1 text-sm font-semibold">Click to upload or drag and drop</p>
-            <p className="text-xs text-slate-400">SVG, PNG, JPG or WebP (max. 5MB)</p>
+            <UploadCloud className={`w-8 h-8 mb-2 ${isDragging ? "text-[#f97316]" : "text-slate-400"}`} />
+            <p className="text-xs font-semibold">Click to upload or drag and drop</p>
           </div>
         )}
       </div>
@@ -117,18 +95,10 @@ export function MediaPageForm({ initialData }: { initialData: any }) {
     e.preventDefault();
     setLoading(true);
     setMessage("");
-
-    const form = e.target as HTMLFormElement;
-    const formData = new FormData(form);
-
-    // If an image preview was removed, we need to tell the backend to clear it.
-    // The easiest way is to check if the input has no files but the initial data had a URL.
-
+    const formData = new FormData(e.target as HTMLFormElement);
     const res = await updateMediaPageImages(formData);
-
     if (res.error) setMessage(`❌ ${res.error}`);
-    else setMessage("✅ Images saved successfully!");
-    
+    else setMessage("✅ Images and text saved successfully!");
     setLoading(false);
   }
 
@@ -140,41 +110,58 @@ export function MediaPageForm({ initialData }: { initialData: any }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="md:col-span-2">
-          <ImageDropzone 
-            name="heroImage" 
-            label="1. Main Hero Banner (Homepage Top)" 
-            description="The large banner image that appears at the very top of the homepage. Best size: 1920x600px."
-            initialImageUrl={initialData?.heroImageUrl} 
-          />
-        </div>
-        
-        <div>
+      <div>
+        <h2 className="text-xl font-extrabold text-slate-900 mb-4">Homepage Promotional Banners</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <ImageDropzone 
             name="bundleImage" 
-            label="2. Solar Bundle Deals Image" 
-            description="Shown inside the dark promo card. Best format: WebP or PNG."
+            label="Solar Bundle Deals Image" 
+            description="Shown inside the dark promo card on the homepage."
             initialImageUrl={initialData?.bundleImageUrl} 
           />
-        </div>
-
-        <div>
           <ImageDropzone 
             name="helpImage" 
-            label="3. Need Help Choosing? Image" 
-            description="Shown in the light promo card. Best format: WebP or PNG."
+            label="Need Help Choosing? Image" 
+            description="Shown in the light promo card on the homepage."
             initialImageUrl={initialData?.helpImageUrl} 
           />
         </div>
       </div>
 
+      <hr className="border-slate-100" />
+
+      <div>
+        <h2 className="text-xl font-extrabold text-slate-900 mb-4">Account Dashboard Banner</h2>
+        <p className="text-sm text-slate-500 mb-4">The banner shown on the right side of the "Good morning" greeting in the customer dashboard.</p>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1">Title</label>
+              <input type="text" name="accountBannerTitle" defaultValue={initialData?.accountBannerTitle || "Shop Smart, Live Better"} className="w-full border border-slate-300 rounded-lg p-2" />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1">Subtitle</label>
+              <input type="text" name="accountBannerSubtitle" defaultValue={initialData?.accountBannerSubtitle || "Great products. Trusted sellers."} className="w-full border border-slate-300 rounded-lg p-2" />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1">Link (Button URL)</label>
+              <input type="text" name="accountBannerLink" defaultValue={initialData?.accountBannerLink || "/"} className="w-full border border-slate-300 rounded-lg p-2" placeholder="/category/electronics" />
+            </div>
+          </div>
+          <div>
+            <ImageDropzone 
+              name="accountBannerImage" 
+              label="Banner Image" 
+              description="The image shown on the right side."
+              initialImageUrl={initialData?.accountBannerImageUrl} 
+            />
+          </div>
+        </div>
+      </div>
+
       <div className="pt-6 border-t border-slate-100 flex justify-end">
-        <button 
-          type="submit" 
-          disabled={loading} 
-          className="bg-[#f97316] text-white px-8 py-3 rounded-xl font-bold hover:bg-orange-600 flex items-center gap-2 transition-all shadow-md hover:shadow-lg disabled:opacity-50"
-        >
+        <button type="submit" disabled={loading} className="bg-[#f97316] text-white px-8 py-3 rounded-xl font-bold hover:bg-orange-600 flex items-center gap-2 transition-all shadow-md disabled:opacity-50">
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <UploadCloud className="h-5 w-5" />}
           {loading ? "Saving..." : "Save Media Assets"}
         </button>

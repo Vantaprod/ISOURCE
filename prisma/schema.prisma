@@ -492,6 +492,11 @@ model SiteSetting {
   heroImageUrl   String?
   bundleImageUrl String?
   helpImageUrl   String?
+
+  accountBannerTitle    String?
+  accountBannerSubtitle String?
+  accountBannerImageUrl String?
+  accountBannerLink     String?
 }
 
 model VendorLedgerEntry {
@@ -1126,6 +1131,10 @@ model FinanceDelivery {
   vendorOrder       FinanceVendorOrder @relation(fields: [vendorOrderId], references: [id], onDelete: Restrict)
 
   @@index([status, deliveredAt])
+  deliveryMethod   String   @default("HOME_DELIVERY")
+  carrierCode      String?
+  weightGrams      Int      @default(0)
+  shippingFeeKobo  BigInt   @default(0)
 }
 
 model VendorSettlement {

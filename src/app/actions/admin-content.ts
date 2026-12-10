@@ -12,38 +12,52 @@ export async function updateMediaPageImages(formData: FormData) {
   }
 
   try {
-    const heroImage = formData.get("heroImage") as File;
     const bundleImage = formData.get("bundleImage") as File;
     const helpImage = formData.get("helpImage") as File;
+    const accountBannerImage = formData.get("accountBannerImage") as File;
+    
+    const accountBannerTitle = formData.get("accountBannerTitle") as string;
+    const accountBannerSubtitle = formData.get("accountBannerSubtitle") as string;
+    const accountBannerLink = formData.get("accountBannerLink") as string;
 
-    let heroUrl, bundleUrl, helpUrl;
+    let bundleUrl, helpUrl, accountBannerUrl;
 
-    if (heroImage && heroImage.size > 0) heroUrl = await uploadToCloudinary(heroImage, "isource/homepage");
     if (bundleImage && bundleImage.size > 0) bundleUrl = await uploadToCloudinary(bundleImage, "isource/homepage");
     if (helpImage && helpImage.size > 0) helpUrl = await uploadToCloudinary(helpImage, "isource/homepage");
+    if (accountBannerImage && accountBannerImage.size > 0) accountBannerUrl = await uploadToCloudinary(accountBannerImage, "isource/account");
 
     const currentSettings = await prisma.siteSetting.findFirst() || { id: "default" };
     
     await prisma.siteSetting.upsert({
       where: { id: currentSettings.id },
       update: {
-        ...(heroUrl && { heroImageUrl: heroUrl }),
         ...(bundleUrl && { bundleImageUrl: bundleUrl }),
         ...(helpUrl && { helpImageUrl: helpUrl }),
+        ...(accountBannerUrl && { accountBannerImageUrl: accountBannerUrl }),
+        accountBannerTitle,
+        accountBannerSubtitle,
+        accountBannerLink,
       },
       create: {
-        id: "default", data: {},
-        heroImageUrl: heroUrl,
-        bundleImageUrl: bundleUrl,
-        helpImageUrl: helpUrl,
+        id: "default",
+        data: {},
+        ...(bundleUrl && { bundleImageUrl: bundleUrl }),
+        ...(helpUrl && { helpImageUrl: helpUrl }),
+        ...(accountBannerUrl && { accountBannerImageUrl: accountBannerUrl }),
+        accountBannerTitle,
+        accountBannerSubtitle,
+        accountBannerLink,
       }
     });
 
     revalidatePath("/");
+    revalidatePath("/account");
     revalidatePath("/admin/media-page");
-    return { success: true, message: "Images updated successfully!" };
+    
+    return { success: true, message: "Media assets updated successfully!" };
 
   } catch (error: any) {
+    console.error(error);
     return { error: error.message || "Failed to upload images." };
   }
 }

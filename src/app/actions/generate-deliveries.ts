@@ -19,9 +19,12 @@ export async function generateFinanceDeliveriesForOrder(orderId: string) {
 
     await prisma.financeDelivery.create({
       data: {
-        vendorOrderId: vo.id,
-        status: "PENDING",
+        vendorOrderId: vo.id,        status: "PENDING",
         trackingNumber: tracking,
+        deliveryMethod: vo.deliveryMethod || "HOME_DELIVERY",
+        shippingFeeKobo: vo.shippingFeeKobo || BigInt(0),
+        weightGrams: 0,
+        carrierCode: "ISOURCE_INTERNAL",
       },
     });
 
