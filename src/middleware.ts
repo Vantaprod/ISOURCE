@@ -13,23 +13,26 @@ export function middleware(request: NextRequest) {
     if (pathname === '/') {
       return NextResponse.redirect(new URL('/vendor', request.url));
     }
+    
     // 2. Login → seller-specific login
     if (pathname === '/login') {
       return NextResponse.redirect(new URL('/vendor/sign-in', request.url));
     }
+
     // 3. Sell → redirect to dashboard
     if (pathname === '/sell') {
       return NextResponse.redirect(new URL('/vendor', request.url));
     }
     
-    // 4. Auth Protection for vendor routes
+    // 4. Protect vendor routes, but ALLOW the sign-in page
     if (pathname.startsWith('/vendor') && !pathname.startsWith('/vendor/sign-in')) {
       if (!session) {
+        // Only redirect to sign-in if we aren't already going there
         return NextResponse.redirect(new URL('/vendor/sign-in', request.url));
       }
     }
     
-    // 5. Rewrite other paths
+    // 5. Rewrite other paths (e.g., /orders -> /vendor/orders)
     if (
       !pathname.startsWith('/vendor') && 
       !pathname.startsWith('/_next') && 

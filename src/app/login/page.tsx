@@ -13,10 +13,8 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    
     const formData = new FormData(e.currentTarget);
     const res = await loginAction(formData);
-    
     if (res?.error) {
       setError(res.error);
       setLoading(false);
@@ -34,9 +32,7 @@ export default function LoginPage() {
             <h1 className="text-2xl font-extrabold text-slate-900 mb-2">Welcome Back</h1>
             <p className="text-slate-500">Sign in to your Isource account</p>
           </div>
-
           {error && <div className="p-3 mb-4 bg-red-50 text-red-600 rounded-lg text-sm">{error}</div>}
-
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
@@ -50,20 +46,13 @@ export default function LoginPage() {
               {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Sign In"}
             </button>
           </form>
-
           <p className="mt-6 text-center text-sm text-slate-600">
-            Don't have an account?{" "}
-            <Link href="/register" className="font-bold text-[#f97316] hover:underline">Create one</Link>
+            Don't have an account? <Link href="/register" className="font-bold text-[#f97316] hover:underline">Create one</Link>
           </p>
         </div>
       </div>
-      
       <div className="hidden lg:block lg:flex-1 relative bg-slate-900 overflow-hidden">
-        <img 
-          src="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?q=80&w=2070&auto=format&fit=crop" 
-          alt="Shopping" 
-          className="absolute inset-0 w-full h-full object-cover opacity-40"
-        />
+        <img src="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?q=80&w=2070&auto=format&fit=crop" alt="Shopping" className="absolute inset-0 w-full h-full object-cover opacity-40" />
         <div className="absolute inset-0 flex flex-col justify-end p-16 bg-gradient-to-t from-slate-900 via-slate-900/50 to-transparent">
           <h2 className="text-4xl font-extrabold text-white mb-4">Discover the best of Isource.</h2>
           <p className="text-lg text-slate-300">Shop from thousands of trusted sellers nationwide.</p>
