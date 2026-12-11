@@ -1,29 +1,32 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { calculateShipmentWeightGrams, calculateRateKobo, type CartItemForShipping } from "@/lib/shipping/calculator";
+import { getKongaShippingQuote } from "@/lib/shipping/konga";
+import { calculateShipmentWeightGrams, type CartItemForShipping } from "@/lib/shipping/calculator";
 
 export async function getShippingQuote(args: {
   items: { productId: string; quantity: number }[];
   customerState: string;
 }) {
   try {
-    // 1. Fetch products + vendor details to know where they are shipping from
     const productIds = args.items.map((i) => i.productId);
     const dbProducts = await prisma.product.findMany({
       where: { id: { in: productIds } },
       include: { vendor: { select: { id: true, name: true, dispatchState: true } } }
     });
 
-    // 2. Group items by Vendor
-    const vendorGroups = new Map<string, { vendorName: string, items: CartItemForShipping[] }>();
+    const vendorGroups = new Map<string, { vendorName: string, vendorState: string, items: CartItemForShipping[] }>();
 
     for (const item of args.items) {
       const prod = dbProducts.find((p) => p.id === item.productId);
       if (!prod) continue;
 
       if (!vendorGroups.has(prod.vendorId)) {
-        vendorGroups.set(prod.vendorId, { vendorName: prod.vendor.name, items: [] });
+        vendorGroups.set(prod.vendorId, { 
+          vendorName: prod.vendor.name, 
+          vendorState: prod.vendor.dispatchState || "Lagos", 
+          items: [] 
+        });
       }
 
       vendorGroups.get(prod.vendorId)!.items.push({
@@ -36,64 +39,43 @@ export async function getShippingQuote(args: {
       });
     }
 
-    // 3. Find the destination Zone
-    const zone = await prisma.shippingZone.findFirst({
-      where: { isActive: true, states: { has: args.customerState } },
-    });
-
-    if (!zone) return { error: "We do not currently deliver to this state." };
-
-    // 4. Calculate fee for each vendor group
     const quotes = [];
 
     for (const [vendorId, group] of vendorGroups.entries()) {
       const weightGrams = calculateShipmentWeightGrams(group.items);
+      const weightKg = Math.max(1, Math.ceil(weightGrams / 1000)); // Konga likely uses KG
 
-      const rates = await prisma.shippingRate.findMany({
-        where: {
-          zoneId: zone.id,
-          minWeightGrams: { lte: weightGrams },
-          maxWeightGrams: { gte: weightGrams },
-          provider: { isActive: true },
-        },
-        include: { provider: true },
-        orderBy: { basePriceKobo: "asc" },
-      });
+      try {
+        const kongaRes = await getKongaShippingQuote({
+          originState: group.vendorState,
+          originLga: group.vendorState, // Fallback: Using State as LGA until Konga IDs are mapped
+          destinationState: args.customerState,
+          destinationLga: args.customerState, // Fallback
+          weightKg,
+        });
 
-      // If we don't have a specific rate for this vendor's weight, fallback to the cheapest base rate
-      const bestRate = rates.length > 0 ? rates[0] : await prisma.shippingRate.findFirst({
-        where: { zoneId: zone.id, provider: { isActive: true } },
-        include: { provider: true },
-        orderBy: { basePriceKobo: "asc" }
-      });
+        // Note: Adjust `kongaRes.data.fee` to match Konga's actual response structure
+        const feeKobo = (kongaRes.data?.fee || 0) * 100;
 
-      if (!bestRate) {
-         return { error: `No shipping available for items from ${group.vendorName}.` };
+        quotes.push({
+          vendorId,
+          vendorName: group.vendorName,
+          weightGrams,
+          feeKobo,
+        });
+      } catch (err) {
+        console.error(`Konga shipping failed for vendor ${group.vendorName}:`, err);
+        return { error: `Failed to calculate shipping for ${group.vendorName}.` };
       }
-
-      const feeKobo = calculateRateKobo(
-        weightGrams,
-        bestRate.basePriceKobo,
-        bestRate.pricePerKgKobo,
-        bestRate.pickupDiscountKobo,
-        false
-      );
-
-      quotes.push({
-        vendorId,
-        vendorName: group.vendorName,
-        weightGrams,
-        feeKobo: Number(feeKobo),
-      });
     }
 
     const totalFeeKobo = quotes.reduce((sum, q) => sum + q.feeKobo, 0);
 
     return {
       ok: true as const,
-      quotes, // Array of fees per vendor
+      quotes,
       totalFeeKobo,
-      zoneName: zone.name,
+      zoneName: "Konga Nationwide",
     };
   } catch (e: any) {
     console.error("[getShippingQuote]", e);

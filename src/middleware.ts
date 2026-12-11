@@ -2,37 +2,38 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
-  const host = request.headers.get('host') || '';
-  const url = request.nextUrl.clone();
+  const hostname = request.headers.get('host') || '';
+  const { pathname } = request.nextUrl;
 
-  // Redirect admin, seller, and logistics subdomains to their respective dashboards
-  if (host.startsWith('admin.') && !url.pathname.startsWith('/admin')) {
-    url.pathname = '/admin' + url.pathname;
-    return NextResponse.rewrite(url);
-  }
+  const isSellerDomain = hostname.includes('sellers.isourcemarket.com');
 
-  if (host.startsWith('sellers.') && !url.pathname.startsWith('/vendor')) {
-    url.pathname = '/vendor' + url.pathname;
-    return NextResponse.rewrite(url);
-  }
-
-  // Allow explicit access to login/register without forcing a redirect
-  if (url.pathname === '/login' || url.pathname === '/register') {
-    return NextResponse.next();
+  if (isSellerDomain) {
+    // 1. Root → vendor dashboard
+    if (pathname === '/') {
+      return NextResponse.redirect(new URL('/vendor', request.url));
+    }
+    // 2. Login → seller-specific login
+    if (pathname === '/login') {
+      return NextResponse.redirect(new URL('/vendor/sign-in', request.url));
+    }
+    // 3. Sell → redirect to dashboard (they are already sellers)
+    if (pathname === '/sell') {
+      return NextResponse.redirect(new URL('/vendor', request.url));
+    }
+    // 4. Other paths → rewrite to /vendor/*
+    if (
+      !pathname.startsWith('/vendor') && 
+      !pathname.startsWith('/_next') && 
+      !pathname.startsWith('/api') &&
+      !pathname.includes('.')
+    ) {
+      return NextResponse.rewrite(new URL(`/vendor${pathname}`, request.url));
+    }
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
-  ],
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
 };
