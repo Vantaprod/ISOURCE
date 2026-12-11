@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server';
 export function middleware(request: NextRequest) {
   const hostname = request.headers.get('host') || '';
   const { pathname } = request.nextUrl;
+  const session = request.cookies.get('session');
 
   const isSellerDomain = hostname.includes('sellers.isourcemarket.com');
 
@@ -16,11 +17,19 @@ export function middleware(request: NextRequest) {
     if (pathname === '/login') {
       return NextResponse.redirect(new URL('/vendor/sign-in', request.url));
     }
-    // 3. Sell → redirect to dashboard (they are already sellers)
+    // 3. Sell → redirect to dashboard
     if (pathname === '/sell') {
       return NextResponse.redirect(new URL('/vendor', request.url));
     }
-    // 4. Other paths → rewrite to /vendor/*
+    
+    // 4. Auth Protection for vendor routes
+    if (pathname.startsWith('/vendor') && !pathname.startsWith('/vendor/sign-in')) {
+      if (!session) {
+        return NextResponse.redirect(new URL('/vendor/sign-in', request.url));
+      }
+    }
+    
+    // 5. Rewrite other paths
     if (
       !pathname.startsWith('/vendor') && 
       !pathname.startsWith('/_next') && 
