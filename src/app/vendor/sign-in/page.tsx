@@ -48,7 +48,7 @@ export default function VendorSignInPage() {
                   <input
                     type="email"
                     required
-                    className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all sm:text-sm"
+                    className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-50000 focus:border-transparent transition-all sm:text-sm"
                     placeholder="vendor@example.com"
                   />
                 </div>
@@ -63,7 +63,7 @@ export default function VendorSignInPage() {
                   <input
                     type="password"
                     required
-                    className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all sm:text-sm"
+                    className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-50000 focus:border-transparent transition-all sm:text-sm"
                     placeholder="••••••••"
                   />
                 </div>
@@ -72,7 +72,7 @@ export default function VendorSignInPage() {
 
             <div className="flex items-center justify-between">
               <div className="flex items-center">
-                <input type="checkbox" className="h-4 w-4 text-orange-500 focus:ring-indigo-500 border-slate-300 rounded cursor-pointer" />
+                <input type="checkbox" className="h-4 w-4 text-orange-500 focus:ring-orange-50000 border-slate-300 rounded cursor-pointer" />
                 <label className="ml-2 block text-sm text-slate-600 cursor-pointer">Remember me</label>
               </div>
               <a href="#" className="text-sm font-medium text-orange-500 hover:text-orange-500">Forgot password?</a>
@@ -81,7 +81,7 @@ export default function VendorSignInPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-orange-500 hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-70 transition-all"
+              className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-orange-500 hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-50000 disabled:opacity-70 transition-all"
             >
               {isLoading ? "Signing in..." : "Sign in to dashboard"}
               {!isLoading && <ArrowRight className="ml-2 h-4 w-4" />}
