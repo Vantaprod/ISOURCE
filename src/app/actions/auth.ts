@@ -104,3 +104,56 @@ export async function logoutAction() {
   const { redirect } = await import("next/navigation");
   redirect("/");
 }
+// ============================================================
+// Vendor-Specific Login
+// ============================================================
+export async function vendorLoginAction(formData: FormData) {
+  const email = formData.get("email") as string;
+  const password = formData.get("password") as string;
+
+  if (!email || !password) {
+    return { error: "Please provide email and password" };
+  }
+
+  try {
+    const user = await prisma.user.findUnique({ 
+      where: { email },
+      include: { vendor: true } 
+    });
+
+    if (!user || !user.passwordHash) {
+      return { error: "Account not found. Please check your email." };
+    }
+
+    const isValid = await compare(password, user.passwordHash);
+    if (!isValid) {
+      return { error: "Invalid password. Please try again." };
+    }
+
+    // 🚨 THE STRICT CHECK: Must be a vendor
+    if (!user.vendor && user.role !== "VENDOR") {
+      return { error: "This is the Seller login. Please use a Seller account." };
+    }
+
+    // Set session cookie
+    (await cookies()).set("session", JSON.stringify({ 
+      userId: user.id, 
+      role: user.role,
+      email: user.email,
+      name: user.name
+    }), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60 * 24 * 7,
+      path: "/",
+    });
+
+    // Send strictly to the vendor dashboard
+    redirect("/vendor");
+
+  } catch (error: any) {
+    if (error.message === "NEXT_REDIRECT") throw error;
+    console.error("Vendor login error:", error);
+    return { error: "An unexpected error occurred. Please try again." };
+  }
+}
