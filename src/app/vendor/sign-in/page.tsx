@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -22,11 +22,11 @@ export default function VendorSignInPage() {
           
           {/* Logo / Brand */}
           <div className="flex items-center gap-2 mb-10">
-            <div className="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
+            <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center">
               <span className="text-white font-bold text-xl">I</span>
             </div>
             <span className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Isource <span className="text-indigo-600 font-semibold">Vendor</span>
+              Isource <span className="text-orange-500 font-semibold">Vendor</span>
             </span>
           </div>
 
@@ -72,16 +72,16 @@ export default function VendorSignInPage() {
 
             <div className="flex items-center justify-between">
               <div className="flex items-center">
-                <input type="checkbox" className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded cursor-pointer" />
+                <input type="checkbox" className="h-4 w-4 text-orange-500 focus:ring-indigo-500 border-slate-300 rounded cursor-pointer" />
                 <label className="ml-2 block text-sm text-slate-600 cursor-pointer">Remember me</label>
               </div>
-              <a href="#" className="text-sm font-medium text-indigo-600 hover:text-indigo-500">Forgot password?</a>
+              <a href="#" className="text-sm font-medium text-orange-500 hover:text-orange-500">Forgot password?</a>
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-70 transition-all"
+              className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-orange-500 hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-70 transition-all"
             >
               {isLoading ? "Signing in..." : "Sign in to dashboard"}
               {!isLoading && <ArrowRight className="ml-2 h-4 w-4" />}
@@ -114,7 +114,7 @@ export default function VendorSignInPage() {
       <div className="hidden lg:flex lg:flex-1 relative bg-slate-900 overflow-hidden items-center justify-center">
         {/* Abstract Background Gradients */}
         <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0">
-          <div className="absolute -top-[20%] -right-[10%] w-[70%] h-[70%] rounded-full bg-indigo-600/30 blur-[120px]"></div>
+          <div className="absolute -top-[20%] -right-[10%] w-[70%] h-[70%] rounded-full bg-orange-500/30 blur-[120px]"></div>
           <div className="absolute bottom-[10%] -left-[10%] w-[60%] h-[60%] rounded-full bg-blue-500/20 blur-[100px]"></div>
         </div>
 
@@ -129,7 +129,7 @@ export default function VendorSignInPage() {
           {/* Floating Stat Cards */}
           <div className="space-y-4">
             <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-xl p-5 flex items-start gap-4 transform transition hover:-translate-y-1 hover:bg-white/15 cursor-default">
-              <div className="p-3 bg-indigo-500/20 rounded-lg text-indigo-400">
+              <div className="p-3 bg-orange-500/20 rounded-lg text-orange-500">
                 <TrendingUp className="h-6 w-6" />
               </div>
               <div>
