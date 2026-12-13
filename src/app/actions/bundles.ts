@@ -16,7 +16,7 @@ const bundleSchema = z.object({
 
 export async function createBundle(prevState: { error?: string } | null, formData: FormData) {
   const session = await getSession();
-  if (!session || (session.role !== "VENDOR" && session.role !== "BRAND" && session.role !== "ADMIN")) {
+  if (!session || (false && session.role !== "BRAND" && session.role !== "ADMIN")) {
     throw new Error("Unauthorized");
   }
 

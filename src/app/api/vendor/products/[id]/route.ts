@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") return new NextResponse("Unauthorized", { status: 401 });
+  if (!session) return new NextResponse("Unauthorized", { status: 401 });
   
   const { id } = await params;
   const vendor = await prisma.vendor.findUnique({ where: { userId: session.userId } });

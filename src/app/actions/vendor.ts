@@ -15,6 +15,79 @@ async function getVendorId() {
   return vendor.id;
 }
 
+// Convert "12" + "years" → 144 months
+function toMonths(numStr: string | null, unitStr: string | null): number | null {
+  if (!numStr || !unitStr) return null;
+  const n = parseInt(numStr, 10);
+  if (!n || n <= 0) return null;
+  return unitStr === "years" ? n * 12 : n;
+}
+
+// "144" → "12 years"
+function formatMonths(total: number): string | undefined {
+  if (!total || total <= 0) return undefined;
+  const yrs = Math.floor(total / 12);
+  const mo = total % 12;
+  const parts: string[] = [];
+  if (yrs > 0) parts.push(`${yrs} year${yrs > 1 ? "s" : ""}`);
+  if (mo > 0) parts.push(`${mo} month${mo > 1 ? "s" : ""}`);
+  return parts.join(" ");
+}
+
+function extractWarrantyData(formData: FormData) {
+  const repairMonths = toMonths(formData.get("warrantyRepairNumber") as string, formData.get("warrantyRepairUnit") as string);
+  const replacementMonths = toMonths(formData.get("warrantyReplacementNumber") as string, formData.get("warrantyReplacementUnit") as string);
+  const manufacturerMonths = toMonths(formData.get("warrantyManufacturerNumber") as string, formData.get("warrantyManufacturerUnit") as string);
+  const sellerMonths = toMonths(formData.get("warrantySellerNumber") as string, formData.get("warrantySellerUnit") as string);
+
+  const totalMonths = [repairMonths, replacementMonths, manufacturerMonths, sellerMonths]
+    .filter((m): m is number => m !== null)
+    .reduce((s, m) => s + m, 0);
+
+  return {
+    repairMonths,
+    replacementMonths,
+    manufacturerMonths,
+    sellerMonths,
+    durationSummary: formatMonths(totalMonths),
+  };
+}
+
+// --- AUTO MODERATION LOGIC ---
+function getModerationIssues(data: any, imageUrls: string[], categorySlug: string): string[] {
+    const issues: string[] = [];
+    
+    // Rule 1: Real Image
+    if (!imageUrls || imageUrls.length === 0 || imageUrls[0] === "/images/placeholder.svg") {
+        issues.push("Missing a real product image (you must upload at least one).");
+    }
+    
+    // Rule 2: Descriptions
+    if (data.shortDescription.length < 20) {
+        issues.push("Short description is too short (minimum 20 characters).");
+    }
+    if (data.description.length < 50) {
+        issues.push("Full description is too short (minimum 50 characters).");
+    }
+
+    // Rule 3: Mandatory Warranty for High-Risk Categories
+    const isSolarOrElec = categorySlug.includes("solar") || categorySlug.includes("electronic") || categorySlug.includes("inverter");
+    if (isSolarOrElec) {
+        if (!data.warrantyTypes || data.warrantyTypes.length === 0) {
+            issues.push("Warranty type is required for Solar/Electronics.");
+        } else if (!data.warrantyRepairMonths && !data.warrantyReplacementMonths) {
+            issues.push("Warranty duration is missing (e.g. 12 Months).");
+        }
+    }
+
+    // Rule 4: Minimum Price
+    if (data.priceNaira < 500) {
+        issues.push("Price is too low (minimum is ₦500).");
+    }
+
+    return issues;
+}
+
 // --- SINGLE PRODUCT ---
 const productSchema = z.object({
   name: z.string().min(3, "Name must be at least 3 characters"),
@@ -54,6 +127,9 @@ export async function createProduct(prevState: any, formData: FormData) {
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
     if (rawData.originalPriceNaira) rawData.originalPriceNaira = String(rawData.originalPriceNaira).replace(/,/g, "");
 
+    const warranty = extractWarrantyData(formData);
+    rawData.warrantyDuration = warranty.durationSummary;
+
     const validated = productSchema.parse(rawData);
 
     const existingSku = await prisma.product.findUnique({ where: { sku: validated.sku } });
@@ -70,6 +146,14 @@ export async function createProduct(prevState: any, formData: FormData) {
         imageUrls.push(url);
       }
     }
+
+    // 🚦 Auto-Moderation Check
+    const issues = getModerationIssues(
+        { ...validated, warrantyRepairMonths: warranty.repairMonths, warrantyReplacementMonths: warranty.replacementMonths },
+        imageUrls,
+        validated.categorySlug
+    );
+    const finalStatus = issues.length === 0 ? "APPROVED" : "PENDING";
 
     await prisma.product.create({
       data: {
@@ -95,17 +179,36 @@ export async function createProduct(prevState: any, formData: FormData) {
         manufacturer: validated.manufacturer,
         warrantyDuration: validated.warrantyDuration,
         warrantyTypes: validated.warrantyTypes,
+        warrantyRepairMonths: warranty.repairMonths,
+        warrantyReplacementMonths: warranty.replacementMonths,
+        warrantyManufacturerMonths: warranty.manufacturerMonths,
+        warrantySellerMonths: warranty.sellerMonths,
         youtubeId: validated.youtubeId,
         specs: [],
         tags: [],
-        approvalStatus: "PENDING",
+        approvalStatus: finalStatus,
         images: {
-          create: (imageUrls.length > 0 ? imageUrls : ["/images/placeholder.svg"]).map((url) => ({ url }))
+          create: (imageUrls.length > 0 ? imageUrls : ["/images/placeholder.svg"]).map((url, idx) => ({
+            url,
+            sortOrder: idx,
+          }))
         }
       }
     });
 
+    await logAudit({ 
+        action: issues.length > 0 ? "VENDOR_PRODUCT_FLAGGED" : "VENDOR_PRODUCT_APPROVED", 
+        entityType: "Product", 
+        entityId: validated.sku, 
+        vendorId 
+    });
+
     revalidatePath("/vendor/products");
+
+    if (issues.length > 0) {
+        return { error: `Product saved but requires review. Please fix: ${issues.join(" | ")}` };
+    }
+
     return { success: true, message: "Product published successfully!" };
   } catch (error: any) {
     if (error instanceof z.ZodError) return { error: error.issues[0].message };
@@ -122,6 +225,9 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
     if (rawData.originalPriceNaira) rawData.originalPriceNaira = String(rawData.originalPriceNaira).replace(/,/g, "");
 
+    const warranty = extractWarrantyData(formData);
+    rawData.warrantyDuration = warranty.durationSummary;
+
     const validated = productSchema.parse(rawData);
     const category = await prisma.category.findUnique({ where: { slug: validated.categorySlug } });
 
@@ -133,6 +239,16 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
         newImageUrls.push(url);
       }
     }
+
+    // 🚦 Auto-Moderation Check (Update)
+    // Note: If they don't upload new images, we assume the existing ones are fine for now. 
+    // To be perfect, we'd fetch existing images, but this is safe for the update flow.
+    const issues = getModerationIssues(
+        { ...validated, warrantyRepairMonths: warranty.repairMonths, warrantyReplacementMonths: warranty.replacementMonths },
+        newImageUrls.length > 0 ? newImageUrls : ["existing-image"], 
+        validated.categorySlug
+    );
+    const finalStatus = issues.length === 0 ? "APPROVED" : "PENDING";
 
     const updateData: any = {
       name: validated.name,
@@ -154,16 +270,29 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
       manufacturer: validated.manufacturer,
       warrantyDuration: validated.warrantyDuration,
       warrantyTypes: validated.warrantyTypes,
+      warrantyRepairMonths: warranty.repairMonths,
+      warrantyReplacementMonths: warranty.replacementMonths,
+      warrantyManufacturerMonths: warranty.manufacturerMonths,
+      warrantySellerMonths: warranty.sellerMonths,
       youtubeId: validated.youtubeId,
+      approvalStatus: finalStatus,
     };
 
     if (newImageUrls.length > 0) {
-      updateData.images = { deleteMany: {}, create: newImageUrls.map(url => ({ url })) };
+      updateData.images = {
+        deleteMany: {},
+        create: newImageUrls.map((url, idx) => ({ url, sortOrder: idx })),
+      };
     }
 
     await prisma.product.update({ where: { id, vendorId }, data: updateData });
 
     revalidatePath("/vendor/products");
+
+    if (issues.length > 0) {
+        return { error: `Product saved but requires review. Please fix: ${issues.join(" | ")}` };
+    }
+
     return { success: true, message: "Product saved successfully!" };
   } catch (error: any) {
     if (error instanceof z.ZodError) return { error: error.issues[0].message };
@@ -192,10 +321,10 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
   try {
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
-    
+
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
     if (rawData.originalPriceNaira) rawData.originalPriceNaira = String(rawData.originalPriceNaira).replace(/,/g, "");
-    
+
     const tiersData = formData.get("wholesaleTiers") as string;
     const parsedTiers = JSON.parse(tiersData) as { minQty: number, priceNaira: number }[];
 
@@ -233,9 +362,12 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
         isWholesale: true,
         specs: [],
         tags: [],
-        approvalStatus: "PENDING",
+        approvalStatus: "PENDING", // Bulk products stay manual for now
         images: {
-          create: (imageUrls.length > 0 ? imageUrls : ["/images/placeholder.svg"]).map((url) => ({ url }))
+          create: (imageUrls.length > 0 ? imageUrls : ["/images/placeholder.svg"]).map((url, idx) => ({
+            url,
+            sortOrder: idx,
+          }))
         },
         wholesaleTiers: {
           create: parsedTiers.map(t => ({
@@ -266,7 +398,7 @@ export async function deleteProduct(id: string) {
 export async function toggleProductStatus(id: string, currentStatus: string) {
   try {
     const vendorId = await getVendorId();
-    const newStatus = "PENDING"; 
+    const newStatus = "PENDING";
     await prisma.product.update({ where: { id, vendorId }, data: { approvalStatus: newStatus } });
     await logAudit({ action: "VENDOR_PRODUCT_SUBMITTED", entityType: "Product", entityId: id, vendorId });
     revalidatePath("/vendor/products");

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createSponsoredProductCampaign, listMyProductsForAdvertising } from "@/app/actions/advertising-campaign";
 import { bookFeaturedPlacement, createBannerCampaign } from "@/app/actions/advertising-featured";
 import { Package, Sparkles, Image as ImageIcon } from "lucide-react";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 
 type Product = { id: string; name: string; slug: string; priceKobo: number; images: { url: string }[] };
 type CampaignType = "SPONSORED_PRODUCT" | "FEATURED" | "BANNER" | null;
@@ -77,10 +78,12 @@ export function CreateClient() {
         {type !== "BANNER" && (
           <div>
             <label className="block text-xs font-bold text-charcoal mb-1">Product</label>
-            <select name="productId" required className="h-10 w-full rounded border border-border px-3 text-sm bg-white">
-              <option value="">— Select product —</option>
-              {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            <CustomSelect 
+              name="productId" 
+              required
+              placeholder="— Select product —"
+              options={products.map(p => ({ value: p.id, label: p.name }))}
+            />
           </div>
         )}
 
@@ -104,11 +107,15 @@ export function CreateClient() {
             <input type="hidden" name="placementSlug" value="homepage-featured" />
             <div>
               <label className="block text-xs font-bold mb-1">Duration (Days)</label>
-              <select name="days" className="h-10 w-full rounded border px-3 text-sm">
-                <option value="7">7 Days</option>
-                <option value="14">14 Days</option>
-                <option value="30">30 Days</option>
-              </select>
+              <CustomSelect 
+                name="days" 
+                defaultValue="7"
+                options={[
+                  { value: "7", label: "7 Days" },
+                  { value: "14", label: "14 Days" },
+                  { value: "30", label: "30 Days" }
+                ]}
+              />
             </div>
             <div className="p-3 bg-surface border border-border rounded text-xs text-charcoal">
               Fee will be deducted from your advertising wallet immediately. Admin approval required.

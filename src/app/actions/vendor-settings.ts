@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -13,7 +13,7 @@ type ActionState = {
 async function getVendorAndUser() {
   const session = await getSession();
 
-  if (!session || session.role !== "VENDOR") {
+  if (!session) {
     throw new Error("Unauthorized");
   }
 

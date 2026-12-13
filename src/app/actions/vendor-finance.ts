@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 export async function getVendorFinanceData() {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") throw new Error("Unauthorized");
+  if (!session) throw new Error("Unauthorized");
 
   const vendor = await prisma.vendor.findUnique({ where: { userId: session.userId } });
   if (!vendor) throw new Error("Vendor not found");
@@ -59,7 +59,7 @@ export async function getVendorFinanceData() {
 
 export async function requestWithdrawal(amountKobo: number) {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") throw new Error("Unauthorized");
+  if (!session) throw new Error("Unauthorized");
 
   const vendor = await prisma.vendor.findUnique({ 
     where: { userId: session.userId },

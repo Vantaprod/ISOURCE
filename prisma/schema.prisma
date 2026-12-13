@@ -287,6 +287,11 @@ model Product {
   @@index([brandId])
   @@index([slug])
   @@index([stock])
+
+  warrantyRepairMonths       Int?
+  warrantyReplacementMonths  Int?
+  warrantyManufacturerMonths Int?
+  warrantySellerMonths       Int?
 }
 
 model ProductImage {

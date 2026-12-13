@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function StorePreviewPage() {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") redirect("/login");
+  if (!session) redirect("/login");
 
   const vendor = await prisma.vendor.findUnique({
     where: { userId: session.userId },

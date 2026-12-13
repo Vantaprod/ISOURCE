@@ -1,58 +1,56 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Check } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
-interface Props {
-  name: string;
-  options: { label: string, value: string }[];
-  defaultValue?: string;
+interface Option {
+  value: string;
+  label: string;
 }
 
-export function CustomSelect({ name, options, defaultValue, onChange }: Props & { onChange?: (val: string) => void }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [selected, setSelected] = useState(defaultValue || options[0]?.value || "");
+interface CustomSelectProps {
+  name: string;
+  options: Option[];
+  defaultValue?: string;
+  placeholder?: string;
+  required?: boolean;
+}
 
-  const selectedLabel = options.find(o => o.value === selected)?.label || "Select...";
+export function CustomSelect({ name, options, defaultValue = "", placeholder = "Select...", required }: CustomSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [selected, setSelected] = useState(defaultValue);
+
+  const selectedLabel = options.find(o => o.value === selected)?.label || placeholder;
 
   return (
-    <div className="relative">
-      <input type="hidden" name={name} value={selected} />
-      
+    <div className="relative w-full">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full h-10 flex items-center justify-between border border-slate-300 rounded-lg px-3 text-sm bg-white focus:ring-2 focus:ring-[#f97316] transition-all"
+        className="w-full flex justify-between items-center px-4 py-2.5 border border-slate-300 rounded-lg bg-white text-left focus:outline-none focus:ring-2 focus:ring-[#f97316] focus:border-transparent text-sm text-slate-900"
       >
-        <span className="text-slate-900">{selectedLabel}</span>
-        <ChevronDown className="h-4 w-4 text-slate-400" />
+        <span className={selected ? "text-slate-900" : "text-slate-500"}>
+          {selectedLabel}
+        </span>
+        <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
       </button>
+      <input type="hidden" name={name} value={selected} required={required} />
 
       {isOpen && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)}></div>
-          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-20 overflow-hidden py-1 max-h-60 overflow-y-auto">
-            {options.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => {
-                  setSelected(opt.value);
-                  if (onChange) onChange(opt.value);
-                  setIsOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-3 py-2 text-sm transition-colors ${
-                  selected === opt.value 
-                    ? "bg-[#f97316]/10 text-[#f97316] font-medium" 
-                    : "text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                {opt.label}
-                {selected === opt.value && <Check className="h-4 w-4" />}
-              </button>
-            ))}
-          </div>
-        </>
+        <ul className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-auto">
+          {options.map((opt) => (
+            <li
+              key={opt.value}
+              onClick={() => {
+                setSelected(opt.value);
+                setIsOpen(false);
+              }}
+              className="px-4 py-2.5 text-sm text-slate-700 cursor-pointer hover:bg-slate-50 hover:text-[#f97316]"
+            >
+              {opt.label}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

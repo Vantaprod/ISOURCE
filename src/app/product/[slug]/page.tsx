@@ -13,8 +13,16 @@ import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
+function formatMonths(months: number): string {
+  const yrs = Math.floor(months / 12);
+  const mo = months % 12;
+  const parts: string[] = [];
+  if (yrs > 0) parts.push(`${yrs} year${yrs > 1 ? "s" : ""}`);
+  if (mo > 0) parts.push(`${mo} month${mo > 1 ? "s" : ""}`);
+  return parts.join(" ") || "0 months";
+}
+
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  // NEXT.JS 15 FIX: Await params
   const { slug } = await params;
   const session = await getSession();
 
@@ -25,8 +33,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       vendor: true,
       brand: true,
       category: true,
-      variants: true, 
-      reviews: { take: 4, orderBy: { createdAt: 'desc' }, include: { user: true } }, 
+      variants: true,
+      reviews: { take: 4, orderBy: { createdAt: 'desc' }, include: { user: true } },
     },
   });
 
@@ -47,6 +55,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const discount = product.originalPriceKobo 
     ? Math.round(((product.originalPriceKobo - product.priceKobo) / product.originalPriceKobo) * 100) : 0;
 
+  // Compute warranty breakdown
+  const warrantyItems = [
+    { label: "Repair", months: product.warrantyRepairMonths },
+    { label: "Replacement", months: product.warrantyReplacementMonths },
+    { label: "Manufacturer", months: product.warrantyManufacturerMonths },
+    { label: "Seller", months: product.warrantySellerMonths },
+  ].filter((w) => w.months && w.months > 0);
+  const totalWarrantyMonths = warrantyItems.reduce((sum, w) => sum + (w.months || 0), 0);
 
   return (
     <div className="w-full max-w-[1440px] mx-auto bg-surface/30 pb-20 overflow-x-hidden">
@@ -60,12 +76,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       <div className="grid md:grid-cols-12 gap-8 md:gap-12 px-4 md:px-8 w-full">
         
-        {/* LEFT COLUMN: Images */}
         <div className="w-full min-w-0 md:col-span-5">
           <ProductGallery images={imageUrls} productName={product.name} />
         </div>
 
-        {/* RIGHT COLUMN: Details */}
         <div className="w-full min-w-0 md:col-span-7 space-y-6">
           
           <div>
@@ -114,8 +128,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </ul>
           </div>
 
-
-
           <div className="bg-surface rounded-xl border border-border p-4 space-y-3 w-full">
             <div className="flex flex-wrap items-center gap-3 pb-3 border-b border-border/50">
               <div className="h-10 w-10 bg-white rounded-full flex items-center justify-center border border-border shrink-0">
@@ -146,21 +158,32 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           </div>
 
-          {/* WARRANTY BOX */}
+          {/* WARRANTY BOX — breakdown with total */}
           <div className="w-full min-w-0 bg-surface rounded-xl border border-border p-4 overflow-hidden">
-            <h3 className="text-sm font-bold text-charcoal mb-2">Warranty & Support</h3>
-            <div className="space-y-1 text-sm text-muted">
-              {product.warrantyRepair ? (
-                <p className="flex items-start gap-2 text-wrap break-words"><span className="text-green-600">✓</span> Repair Warranty Offered</p>
-              ) : (
-                <p className="flex items-start gap-2 text-wrap break-words"><span className="text-red-500">✗</span> No Repair Warranty Offered</p>
-              )}
-              {product.warrantyReplacement ? (
-                <p className="flex items-start gap-2 text-wrap break-words"><span className="text-green-600">✓</span> Replacement Warranty Offered</p>
-              ) : (
-                <p className="flex items-start gap-2 text-wrap break-words"><span className="text-red-500">✗</span> No Replacement Warranty Offered</p>
-              )}
-            </div>
+            <h3 className="text-sm font-bold text-charcoal mb-3">Warranty & Support</h3>
+            
+            {warrantyItems.length === 0 ? (
+              <p className="text-sm text-muted">No warranty is offered on this product.</p>
+            ) : (
+              <>
+                <div className="mb-3 p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                  <p className="text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-0.5">Total Coverage</p>
+                  <p className="text-lg font-extrabold text-[#f97316]">{formatMonths(totalWarrantyMonths)}</p>
+                </div>
+                
+                <div className="space-y-2">
+                  {warrantyItems.map((w) => (
+                    <div key={w.label} className="flex items-center justify-between text-sm">
+                      <span className="flex items-center gap-2 text-slate-700">
+                        <span className="text-green-600">✓</span> {w.label} Warranty
+                      </span>
+                      <span className="font-semibold text-charcoal">{formatMonths(w.months!)}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            
             {product.vendor?.afterSalesPhone && (
               <div className="mt-3 pt-3 border-t border-border/50 text-xs">
                 <span className="font-bold text-charcoal">After-Sales Support: </span>
@@ -185,10 +208,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </div>
       </div>
 
-      {/* FULL WIDTH REVIEWS SECTION */}
       <div className="mt-16 px-4 md:px-8">
         <MoreFromSeller vendorId={product.vendorId} currentProductId={product.id} />
-<h2 className="text-xl font-extrabold text-charcoal mb-6">Customer Reviews</h2>
+        <h2 className="text-xl font-extrabold text-charcoal mb-6">Customer Reviews</h2>
         <ReviewHighlights rating={product.rating} reviewCount={product.reviewCount} categorySlug={product.category?.slug || ""} />
         
         {session && (

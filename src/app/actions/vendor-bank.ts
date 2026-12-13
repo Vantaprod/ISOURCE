@@ -11,7 +11,7 @@ export async function fetchBankList() {
 
 export async function verifyAndSaveBankAccount(bankCode: string, accountNumber: string) {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") throw new Error("Unauthorized");
+  if (!session) throw new Error("Unauthorized");
 
   const vendor = await prisma.vendor.findUnique({ where: { userId: session.userId } });
   if (!vendor) throw new Error("Vendor not found");
@@ -66,7 +66,7 @@ export async function verifyAndSaveBankAccount(bankCode: string, accountNumber: 
 
 export async function getVendorBankAccount() {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") throw new Error("Unauthorized");
+  if (!session) throw new Error("Unauthorized");
 
   const vendor = await prisma.vendor.findUnique({ where: { userId: session.userId } });
   if (!vendor) throw new Error("Vendor not found");

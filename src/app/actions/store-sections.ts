@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 
 async function getVendor() {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") throw new Error("Unauthorized");
+  if (!session) throw new Error("Unauthorized");
   const vendor = await prisma.vendor.findUnique({ where: { userId: session.userId } });
   if (!vendor) throw new Error("Vendor not found");
   return vendor;

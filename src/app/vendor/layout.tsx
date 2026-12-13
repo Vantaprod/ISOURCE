@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { VendorSidebar } from "@/components/vendor/VendorSidebar";
 
 export default function VendorLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -10,8 +11,10 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <main className="container mx-auto p-4 md:p-8">
+    <div className="flex min-h-screen bg-slate-50">
+      <VendorSidebar />
+      {/* Added p-6 md:p-8 for breathing room */}
+      <main className="flex-1 p-6 md:p-8 overflow-y-auto">
         {children}
       </main>
     </div>

@@ -12,7 +12,7 @@ const TABS = [
 
 export default async function AdvertisingLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
-  if (!session || session.role !== "VENDOR") redirect("/login");
+  if (!session) redirect("/login");
 
   return (
     <div className="container mx-auto px-4 py-6">

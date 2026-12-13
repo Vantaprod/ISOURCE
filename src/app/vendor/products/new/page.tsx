@@ -17,7 +17,7 @@ export default async function NewProductPage() {
 
   // Fetch only APPROVED brands for this vendor
   const brands = await prisma.brand.findMany({
-    where: { ownerId: vendor.userId, status: "APPROVED" },
+    where: { status: "APPROVED" },
     select: { id: true, name: true }
   });
 

@@ -1,5 +1,5 @@
 "use client";
-
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useActionState, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { CategorySelector } from "@/components/ui/CategorySelector";
@@ -15,6 +15,13 @@ interface Props {
   initialData?: any;
 }
 
+const WARRANTY_TYPES = [
+  { key: "Repair Warranty", numField: "warrantyRepairNumber", unitField: "warrantyRepairUnit" },
+  { key: "Replacement Warranty", numField: "warrantyReplacementNumber", unitField: "warrantyReplacementUnit" },
+  { key: "Manufacturer Warranty", numField: "warrantyManufacturerNumber", unitField: "warrantyManufacturerUnit" },
+  { key: "Seller Warranty", numField: "warrantySellerNumber", unitField: "warrantySellerUnit" },
+];
+
 export function ProductForm({ formAction, categories, brands, initialData }: Props) {
   const router = useRouter();
   const [state, dispatch, pending] = useActionState(formAction as any, null);
@@ -26,13 +33,11 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
   
   const [selectedCategory, setSelectedCategory] = useState(initialData?.categorySlug || "");
   
-  // Dynamic Logic Flags
   const isApparel = selectedCategory.includes("clothing") || selectedCategory.includes("shirt") || selectedCategory.includes("pant") || selectedCategory.includes("dress") || selectedCategory.includes("swim") || selectedCategory.includes("bra");
   const isShoe = selectedCategory.includes("shoe") || selectedCategory.includes("sneaker") || selectedCategory.includes("slipper") || selectedCategory.includes("boot");
   const isElectronics = selectedCategory.includes("electronic") || selectedCategory.includes("phone") || selectedCategory.includes("computer");
   const isSolar = selectedCategory.includes("solar") || selectedCategory.includes("inverter") || selectedCategory.includes("batter");
 
-  // Warranty Checkbox State
   const [warranties, setWarranties] = useState<string[]>(initialData?.warrantyTypes || []);
   const toggleWarranty = (type: string) => {
     setWarranties(prev => prev.includes(type) ? prev.filter(w => w !== type) : [...prev, type]);
@@ -67,7 +72,7 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
       {warranties.map(w => <input key={w} type="hidden" name="warrantyTypes" value={w} />)}
       
       {showToast && (
-        <div className="fixed inset-0 bg-slate-900/20 backdrop-blur-sm z-50 flex items-center justify-center animate-in fade-in">
+        <div className="fixed inset-0 bg-slate-900/20 backdrop-blur-sm z-50 flex items-center justify-center">
           <div className="bg-white p-6 rounded-2xl shadow-xl flex flex-col items-center gap-3">
             <CheckCircle2 className="h-12 w-12 text-emerald-600" />
             <h3 className="text-xl font-bold text-slate-900">Success!</h3>
@@ -90,7 +95,6 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
         <p className="text-slate-500 mt-1">Select a category below to unlock the specific product form.</p>
       </div>
 
-      {/* Category Selection (Always visible) */}
       <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
         <div className="flex items-center gap-2 mb-2 border-b border-slate-100 pb-4">
           <Layers className="h-5 w-5 text-[#f97316]" />
@@ -104,17 +108,18 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
         />
       </div>
 
-      {/* DYNAMIC FORM (Only appears if a category is selected) */}
       {selectedCategory ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-in slide-in-from-bottom-4 fade-in duration-300">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           
           <div className="lg:col-span-2 space-y-6">
             
-            {/* Base Info */}
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
               <div className="flex items-center gap-2 mb-2 border-b border-slate-100 pb-4">
                 <Package className="h-5 w-5 text-[#f97316]" />
-                <div className="flex items-center justify-between w-full"><h2 className="text-lg font-bold text-slate-900">2. Product Information</h2><a href="/vendor/brands/register" className="text-xs font-semibold text-[#f97316] hover:underline">+ Register New Brand</a></div>
+                <div className="flex items-center justify-between w-full">
+                  <h2 className="text-lg font-bold text-slate-900">2. Product Information</h2>
+                  <a href="/vendor/brands/register" className="text-xs font-semibold text-[#f97316] hover:underline">+ Register New Brand</a>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -124,20 +129,21 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">Brand *</label>
-                  {brands && brands.length > 0 ? (
-                    <select name="brandName" defaultValue={initialData?.brandName} required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316] bg-white">
-                      <option value="">Select a registered brand</option>
-                      {brands.map(b => (
-                        <option key={b.id} value={b.name}>{b.name}</option>
-                      ))}
-                      <option value="Generic">Generic (No Brand)</option>
-                    </select>
-                  ) : (
-                    <div className="flex flex-col gap-2">
-                      <input name="brandName" defaultValue="Generic" readOnly className="w-full h-11 rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-500" />
-                      <p className="text-xs text-amber-600 font-medium">You have no approved brands. <a href="/vendor/brands/register" className="underline font-bold">Register a brand here</a> to use it, or sell as 'Generic'.</p>
-                    </div>
-                  )}
+                  <input
+                    name="brandName"
+                    defaultValue={initialData?.brandName || ""}
+                    required
+                    list="brand-suggestions"
+                    className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316] focus:outline-none"
+                    placeholder="e.g. Samsung, Apple, Generic"
+                  />
+                  <datalist id="brand-suggestions">
+                    <option value="Generic" />
+                    {brands?.map(b => <option key={b.id} value={b.name} />)}
+                  </datalist>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Select from the list or type a new brand name. <a href="/vendor/brands/register" className="text-[#f97316] hover:underline font-medium">Register a brand officially</a> to get the verified badge.
+                  </p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">Model Name *</label>
@@ -152,49 +158,41 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
                   <input name="color" defaultValue={initialData?.color} className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316]" placeholder="Ex: Black, White, Green" />
                 </div>
 
-                {/* DYNAMIC: Clothing Sizes */}
                 {isApparel && (
-                  <div className="md:col-span-2 animate-in fade-in">
+                  <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-slate-700 mb-1">Available Sizes (Clothing) *</label>
-                    <select name="size" required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm bg-white focus:ring-2 focus:ring-[#f97316]">
-                      <option value="">Select Size</option>
-                      <option value="XS">XS</option>
-                      <option value="S">S</option>
-                      <option value="M">M</option>
-                      <option value="L">L</option>
-                      <option value="XL">XL</option>
-                      <option value="XXL">XXL</option>
-                      <option value="3XL">3XL</option>
-                      <option value="Mixed">Mixed Sizes Available</option>
-                    </select>
+                    <CustomSelect
+                      name="size"
+                      required
+                      placeholder="Select Size"
+                      options={[
+                        { value: "XS", label: "XS" }, { value: "S", label: "S" }, { value: "M", label: "M" },
+                        { value: "L", label: "L" }, { value: "XL", label: "XL" }, { value: "XXL", label: "XXL" },
+                        { value: "3XL", label: "3XL" }, { value: "Mixed", label: "Mixed Sizes Available" }
+                      ]}
+                    />
                   </div>
                 )}
 
-                {/* DYNAMIC: Shoe Sizes */}
                 {isShoe && (
-                  <div className="md:col-span-2 animate-in fade-in">
+                  <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-slate-700 mb-1">Shoe Size (EU/UK) *</label>
-                    <select name="size" required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm bg-white focus:ring-2 focus:ring-[#f97316]">
-                      <option value="">Select Shoe Size</option>
-                      <option value="36">36</option>
-                      <option value="37">37</option>
-                      <option value="38">38</option>
-                      <option value="39">39</option>
-                      <option value="40">40</option>
-                      <option value="41">41</option>
-                      <option value="42">42</option>
-                      <option value="43">43</option>
-                      <option value="44">44</option>
-                      <option value="45">45</option>
-                      <option value="46">46</option>
-                      <option value="Mixed">Mixed Sizes Available</option>
-                    </select>
+                    <CustomSelect
+                      name="size"
+                      required
+                      placeholder="Select Shoe Size"
+                      options={[
+                        { value: "36", label: "36" }, { value: "37", label: "37" }, { value: "38", label: "38" },
+                        { value: "39", label: "39" }, { value: "40", label: "40" }, { value: "41", label: "41" },
+                        { value: "42", label: "42" }, { value: "43", label: "43" }, { value: "44", label: "44" },
+                        { value: "45", label: "45" }, { value: "46", label: "46" }, { value: "Mixed", label: "Mixed Sizes Available" }
+                      ]}
+                    />
                   </div>
                 )}
 
-                {/* DYNAMIC: Weight (Electronics) */}
                 {isElectronics && (
-                  <div className="animate-in fade-in">
+                  <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">Weight (kg)</label>
                     <input name="weightKg" type="number" step="0.01" defaultValue={initialData?.weightKg} className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316]" placeholder="Ex: 0.25" />
                   </div>
@@ -235,9 +233,7 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
                 <Tag className="h-5 w-5 text-[#f97316]" />
                 <h2 className="text-lg font-bold text-slate-900">SKU</h2>
               </div>
-              <div className="relative">
-                <input name="sku" defaultValue={initialData?.sku} required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316]" placeholder="e.g. WH-1000XM4" />
-              </div>
+              <input name="sku" defaultValue={initialData?.sku} required className="w-full h-11 rounded-lg border border-slate-300 px-3 text-sm focus:ring-2 focus:ring-[#f97316]" placeholder="e.g. WH-1000XM4" />
             </div>
 
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
@@ -262,7 +258,7 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Original Price (₦) *</label>
-                <input name="originalPriceNaira" type="text" value={originalPrice} onChange={handleOriginalPriceChange} required className={`w-full h-11 rounded-lg border px-3 text-sm focus:ring-2 ${priceError ? 'border-red-500 focus:ring-red-500' : 'border-slate-300 focus:ring-[#f97316]'}`} placeholder="e.g. 15,000" />
+                <input name="originalPriceNaira" type="text" value={originalPrice} onChange={handleOriginalPriceChange} required className={"w-full h-11 rounded-lg border px-3 text-sm focus:ring-2 " + (priceError ? "border-red-500 focus:ring-red-500" : "border-slate-300 focus:ring-[#f97316]")} placeholder="e.g. 15,000" />
                 {priceError && <p className="text-xs text-red-500 mt-1 font-medium">{priceError}</p>}
               </div>
               <div>
@@ -271,25 +267,59 @@ export function ProductForm({ formAction, categories, brands, initialData }: Pro
               </div>
             </div>
 
-            {/* DYNAMIC: Warranty Checkboxes */}
-            <div className={`bg-white rounded-2xl p-6 border shadow-sm space-y-5 ${isSolar || isElectronics ? 'border-[#f97316]/50 ring-1 ring-[#f97316]/20' : 'border-slate-200'}`}>
+            {/* WARRANTY SECTION — per-type durations */}
+            <div className={"bg-white rounded-2xl p-6 border shadow-sm space-y-5 " + (isSolar || isElectronics ? "border-[#f97316]/50 ring-1 ring-[#f97316]/20" : "border-slate-200")}>
               <div className="flex items-center gap-2 mb-2 border-b border-slate-100 pb-4">
                 <ShieldCheck className="h-5 w-5 text-[#f97316]" />
-                <h2 className="text-lg font-bold text-slate-900">Warranty Options {isSolar && <span className="text-red-500 text-sm ml-1">* (Required for Solar)</span>}</h2>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Warranty Options {isSolar && <span className="text-red-500 text-sm ml-1">* (Required for Solar)</span>}
+                </h2>
               </div>
-              <div className="space-y-2">
-                {["Repair Warranty", "Replacement Warranty", "Manufacturer Warranty", "Seller Warranty"].map(w => (
-                  <label key={w} className="flex items-center gap-3 cursor-pointer p-2 hover:bg-slate-50 rounded-lg transition-colors border border-transparent has-[:checked]:border-[#f97316] has-[:checked]:bg-[#f97316]/5">
-                    <input 
-                      type="checkbox" 
-                      checked={warranties.includes(w)}
-                      onChange={() => toggleWarranty(w)}
-                      className="w-5 h-5 text-[#f97316] border-slate-300 rounded focus:ring-[#f97316]"
-                    />
-                    <span className="text-sm font-medium text-slate-700">{w}</span>
-                  </label>
-                ))}
+              
+              <div className="space-y-3">
+                {WARRANTY_TYPES.map(({ key, numField, unitField }) => {
+                  const checked = warranties.includes(key);
+                  return (
+                    <div key={key} className={"rounded-lg border transition-colors " + (checked ? "border-[#f97316] bg-orange-50/40" : "border-slate-200 bg-white")}>
+                      <label className="flex items-center gap-3 cursor-pointer p-3">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleWarranty(key)}
+                          className="w-5 h-5 text-[#f97316] border-slate-300 rounded focus:ring-[#f97316]"
+                        />
+                        <span className="text-sm font-semibold text-slate-800">{key}</span>
+                      </label>
+                      {checked && (
+                        <div className="px-3 pb-3 flex gap-2 ml-8">
+                          <input
+                            type="number"
+                            name={numField}
+                            min="1"
+                            required
+                            placeholder="e.g. 12"
+                            className="w-24 h-10 border border-slate-300 rounded-lg px-3 text-sm focus:ring-2 focus:ring-[#f97316] focus:outline-none"
+                          />
+                          <div className="flex-1">
+                            <CustomSelect
+                              name={unitField}
+                              defaultValue="months"
+                              options={[
+                                { value: "months", label: "Months" },
+                                { value: "years", label: "Years" },
+                              ]}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
+
+              <p className="text-xs text-slate-500 pt-2">
+                Enter a duration for each warranty type you want to offer. The customer will see the total coverage automatically.
+              </p>
             </div>
 
           </div>
