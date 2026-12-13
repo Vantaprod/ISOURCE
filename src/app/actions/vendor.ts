@@ -6,6 +6,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logAudit } from "@/lib/audit";
 import { uploadToCloudinary } from "@/lib/cloudinary";
+import { notify } from "@/lib/notify";
+import { sendEmail } from "@/lib/email";
+import ProductModerationEmail from "@/emails/ProductModeration";
+
+const APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL ??
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  "https://isource.ng";
 
 async function getVendorId() {
   const session = await getSession();
@@ -55,37 +63,112 @@ function extractWarrantyData(formData: FormData) {
 
 // --- AUTO MODERATION LOGIC ---
 function getModerationIssues(data: any, imageUrls: string[], categorySlug: string): string[] {
-    const issues: string[] = [];
-    
-    // Rule 1: Real Image
-    if (!imageUrls || imageUrls.length === 0 || imageUrls[0] === "/images/placeholder.svg") {
-        issues.push("Missing a real product image (you must upload at least one).");
-    }
-    
-    // Rule 2: Descriptions
-    if (data.shortDescription.length < 20) {
-        issues.push("Short description is too short (minimum 20 characters).");
-    }
-    if (data.description.length < 50) {
-        issues.push("Full description is too short (minimum 50 characters).");
-    }
+  const issues: string[] = [];
 
-    // Rule 3: Mandatory Warranty for High-Risk Categories
-    const isSolarOrElec = categorySlug.includes("solar") || categorySlug.includes("electronic") || categorySlug.includes("inverter");
-    if (isSolarOrElec) {
-        if (!data.warrantyTypes || data.warrantyTypes.length === 0) {
-            issues.push("Warranty type is required for Solar/Electronics.");
-        } else if (!data.warrantyRepairMonths && !data.warrantyReplacementMonths) {
-            issues.push("Warranty duration is missing (e.g. 12 Months).");
-        }
+  if (!imageUrls || imageUrls.length === 0 || imageUrls[0] === "/images/placeholder.svg") {
+    issues.push("Missing a real product image (you must upload at least one).");
+  }
+  if (data.shortDescription.length < 20) {
+    issues.push("Short description is too short (minimum 20 characters).");
+  }
+  if (data.description.length < 50) {
+    issues.push("Full description is too short (minimum 50 characters).");
+  }
+  const isSolarOrElec =
+    categorySlug.includes("solar") ||
+    categorySlug.includes("electronic") ||
+    categorySlug.includes("inverter");
+  if (isSolarOrElec) {
+    if (!data.warrantyTypes || data.warrantyTypes.length === 0) {
+      issues.push("Warranty type is required for Solar/Electronics.");
+    } else if (!data.warrantyRepairMonths && !data.warrantyReplacementMonths) {
+      issues.push("Warranty duration is missing (e.g. 12 Months).");
     }
+  }
+  if (data.priceNaira < 500) {
+    issues.push("Price is too low (minimum is ₦500).");
+  }
+  return issues;
+}
 
-    // Rule 4: Minimum Price
-    if (data.priceNaira < 500) {
-        issues.push("Price is too low (minimum is ₦500).");
+// --- NOTIFICATION + EMAIL HELPER ---
+async function notifyProductModeration(opts: {
+  sellerUserId: string;
+  product: { id: string; name: string; sku: string; slug: string };
+  status: "APPROVED" | "PENDING";
+  issues: string[];
+}) {
+  const { sellerUserId, product, status, issues } = opts;
+  const isApproved = status === "APPROVED";
+  const sellerEditPath = `/vendor/products/${product.id}/edit`;
+  const publicPath = `/product/${product.slug}`;
+
+  // 1) In-app notification → seller
+  if (isApproved) {
+    await notify({
+      userId: sellerUserId,
+      title: "Product Approved",
+      message: `Your product "${product.name}" (SKU: ${product.sku}) is now live on Isource.`,
+      type: "SYSTEM",
+      linkUrl: publicPath,
+    });
+  } else {
+    await notify({
+      userId: sellerUserId,
+      title: "Product Under Review",
+      message: `Your product "${product.name}" (SKU: ${product.sku}) requires review. Issues: ${issues.join(", ")}`,
+      type: "MODERATION",
+      linkUrl: sellerEditPath,
+    });
+  }
+
+  // 2) Email → seller
+  const seller = await prisma.user.findUnique({
+    where: { id: sellerUserId },
+    select: { email: true, name: true },
+  });
+  if (seller?.email) {
+    try {
+      await sendEmail({
+        to: seller.email,
+        subject: isApproved
+          ? `"${product.name}" is live on Isource`
+          : `Action required: "${product.name}" needs review`,
+        react: ProductModerationEmail({
+          sellerName: seller.name ?? "Seller",
+          productName: product.name,
+          sku: product.sku,
+          status,
+          issues,
+          actionUrl: isApproved ? `${APP_URL}${publicPath}` : `${APP_URL}${sellerEditPath}`,
+          actionLabel: isApproved ? "View Product" : "Fix Now",
+        }),
+      });
+    } catch (err) {
+      console.error("[notifyProductModeration] email failed:", err);
     }
+  }
 
-    return issues;
+  // 3) Admin notifications if pending
+  if (!isApproved) {
+    try {
+      const admins = await prisma.user.findMany({
+        where: { role: "ADMIN" },
+        select: { id: true },
+      });
+      for (const admin of admins) {
+        await notify({
+          userId: admin.id,
+          title: "Product Flagged for Review",
+          message: `${seller?.name ?? "A seller"} submitted "${product.name}" (SKU: ${product.sku}). Issues: ${issues.join(", ")}`,
+          type: "MODERATION",
+          linkUrl: "/admin/moderation",
+        });
+      }
+    } catch (err) {
+      console.error("[notifyProductModeration] admin notify failed:", err);
+    }
+  }
 }
 
 // --- SINGLE PRODUCT ---
@@ -120,6 +203,9 @@ const productSchema = z.object({
 
 export async function createProduct(prevState: any, formData: FormData) {
   try {
+    const session = await getSession();
+    if (!session?.userId) throw new Error("Unauthorized");
+
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
     rawData.warrantyTypes = formData.getAll("warrantyTypes") as string[];
@@ -147,20 +233,19 @@ export async function createProduct(prevState: any, formData: FormData) {
       }
     }
 
-    // 🚦 Auto-Moderation Check
     const issues = getModerationIssues(
-        { ...validated, warrantyRepairMonths: warranty.repairMonths, warrantyReplacementMonths: warranty.replacementMonths },
-        imageUrls,
-        validated.categorySlug
+      { ...validated, warrantyRepairMonths: warranty.repairMonths, warrantyReplacementMonths: warranty.replacementMonths },
+      imageUrls,
+      validated.categorySlug
     );
-    const finalStatus = issues.length === 0 ? "APPROVED" : "PENDING";
+    const finalStatus: "APPROVED" | "PENDING" = issues.length === 0 ? "APPROVED" : "PENDING";
 
-    await prisma.product.create({
+    const product = await prisma.product.create({
       data: {
         name: validated.name,
         shortDescription: validated.shortDescription,
         description: validated.description,
-        slug: validated.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now(),
+        slug: validated.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now(),
         sku: validated.sku,
         publicSku: `PUB-${Date.now()}`,
         priceKobo: Math.round(validated.priceNaira * 100),
@@ -191,24 +276,31 @@ export async function createProduct(prevState: any, formData: FormData) {
           create: (imageUrls.length > 0 ? imageUrls : ["/images/placeholder.svg"]).map((url, idx) => ({
             url,
             sortOrder: idx,
-          }))
-        }
-      }
+          })),
+        },
+      },
     });
 
-    await logAudit({ 
-        action: issues.length > 0 ? "VENDOR_PRODUCT_FLAGGED" : "VENDOR_PRODUCT_APPROVED", 
-        entityType: "Product", 
-        entityId: validated.sku, 
-        vendorId 
+    await logAudit({
+      action: issues.length > 0 ? "VENDOR_PRODUCT_FLAGGED" : "VENDOR_PRODUCT_APPROVED",
+      entityType: "Product",
+      entityId: validated.sku,
+      vendorId,
+    });
+
+    // Fire notifications (never blocks the save — helper already swallows errors)
+    await notifyProductModeration({
+      sellerUserId: session.userId,
+      product: { id: product.id, name: product.name, sku: product.sku, slug: product.slug },
+      status: finalStatus,
+      issues,
     });
 
     revalidatePath("/vendor/products");
 
     if (issues.length > 0) {
-        return { error: `Product saved but requires review. Please fix: ${issues.join(" | ")}` };
+      return { error: `Product saved but requires review. Please fix: ${issues.join(" | ")}` };
     }
-
     return { success: true, message: "Product published successfully!" };
   } catch (error: any) {
     if (error instanceof z.ZodError) return { error: error.issues[0].message };
@@ -218,6 +310,9 @@ export async function createProduct(prevState: any, formData: FormData) {
 
 export async function updateProduct(id: string, prevState: any, formData: FormData) {
   try {
+    const session = await getSession();
+    if (!session?.userId) throw new Error("Unauthorized");
+
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
     rawData.warrantyTypes = formData.getAll("warrantyTypes") as string[];
@@ -240,15 +335,12 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
       }
     }
 
-    // 🚦 Auto-Moderation Check (Update)
-    // Note: If they don't upload new images, we assume the existing ones are fine for now. 
-    // To be perfect, we'd fetch existing images, but this is safe for the update flow.
     const issues = getModerationIssues(
-        { ...validated, warrantyRepairMonths: warranty.repairMonths, warrantyReplacementMonths: warranty.replacementMonths },
-        newImageUrls.length > 0 ? newImageUrls : ["existing-image"], 
-        validated.categorySlug
+      { ...validated, warrantyRepairMonths: warranty.repairMonths, warrantyReplacementMonths: warranty.replacementMonths },
+      newImageUrls.length > 0 ? newImageUrls : ["existing-image"],
+      validated.categorySlug
     );
-    const finalStatus = issues.length === 0 ? "APPROVED" : "PENDING";
+    const finalStatus: "APPROVED" | "PENDING" = issues.length === 0 ? "APPROVED" : "PENDING";
 
     const updateData: any = {
       name: validated.name,
@@ -285,14 +377,20 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
       };
     }
 
-    await prisma.product.update({ where: { id, vendorId }, data: updateData });
+    const product = await prisma.product.update({ where: { id, vendorId }, data: updateData });
+
+    await notifyProductModeration({
+      sellerUserId: session.userId,
+      product: { id: product.id, name: product.name, sku: product.sku, slug: product.slug },
+      status: finalStatus,
+      issues,
+    });
 
     revalidatePath("/vendor/products");
 
     if (issues.length > 0) {
-        return { error: `Product saved but requires review. Please fix: ${issues.join(" | ")}` };
+      return { error: `Product saved but requires review. Please fix: ${issues.join(" | ")}` };
     }
-
     return { success: true, message: "Product saved successfully!" };
   } catch (error: any) {
     if (error instanceof z.ZodError) return { error: error.issues[0].message };
@@ -319,6 +417,9 @@ const bulkProductSchema = z.object({
 
 export async function createBulkProduct(prevState: any, formData: FormData) {
   try {
+    const session = await getSession();
+    if (!session?.userId) throw new Error("Unauthorized");
+
     const vendorId = await getVendorId();
     const rawData = Object.fromEntries(formData.entries());
 
@@ -326,7 +427,7 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
     if (rawData.originalPriceNaira) rawData.originalPriceNaira = String(rawData.originalPriceNaira).replace(/,/g, "");
 
     const tiersData = formData.get("wholesaleTiers") as string;
-    const parsedTiers = JSON.parse(tiersData) as { minQty: number, priceNaira: number }[];
+    const parsedTiers = JSON.parse(tiersData) as { minQty: number; priceNaira: number }[];
 
     const validated = bulkProductSchema.parse(rawData);
     const category = await prisma.category.findUnique({ where: { slug: validated.categorySlug } });
@@ -341,12 +442,12 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
       }
     }
 
-    await prisma.product.create({
+    const product = await prisma.product.create({
       data: {
         name: validated.name,
         shortDescription: validated.shortDescription,
         description: validated.description,
-        slug: validated.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now(),
+        slug: validated.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now(),
         sku: validated.sku,
         publicSku: `BULK-${Date.now()}`,
         priceKobo: Math.round(validated.priceNaira * 100),
@@ -362,20 +463,27 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
         isWholesale: true,
         specs: [],
         tags: [],
-        approvalStatus: "PENDING", // Bulk products stay manual for now
+        approvalStatus: "PENDING",
         images: {
           create: (imageUrls.length > 0 ? imageUrls : ["/images/placeholder.svg"]).map((url, idx) => ({
             url,
             sortOrder: idx,
-          }))
+          })),
         },
         wholesaleTiers: {
-          create: parsedTiers.map(t => ({
+          create: parsedTiers.map((t) => ({
             minQty: t.minQty,
-            priceKobo: Math.round(t.priceNaira * 100)
-          }))
-        }
-      }
+            priceKobo: Math.round(t.priceNaira * 100),
+          })),
+        },
+      },
+    });
+
+    await notifyProductModeration({
+      sellerUserId: session.userId,
+      product: { id: product.id, name: product.name, sku: product.sku, slug: product.slug },
+      status: "PENDING",
+      issues: ["Wholesale listings require manual review before going live."],
     });
 
     revalidatePath("/vendor/products");
@@ -392,7 +500,9 @@ export async function deleteProduct(id: string) {
     await prisma.product.delete({ where: { id, vendorId } });
     revalidatePath("/vendor/products");
     return { success: true };
-  } catch (error) { return { error: "Failed to delete product" }; }
+  } catch (error) {
+    return { error: "Failed to delete product" };
+  }
 }
 
 export async function toggleProductStatus(id: string, currentStatus: string) {
@@ -403,7 +513,9 @@ export async function toggleProductStatus(id: string, currentStatus: string) {
     await logAudit({ action: "VENDOR_PRODUCT_SUBMITTED", entityType: "Product", entityId: id, vendorId });
     revalidatePath("/vendor/products");
     return { success: true };
-  } catch (error) { return { error: "Failed to update status" }; }
+  } catch (error) {
+    return { error: "Failed to update status" };
+  }
 }
 
 // --- BRAND REGISTRATION ---
@@ -437,13 +549,13 @@ export async function registerBrand(prevState: any, formData: FormData) {
     await prisma.brand.create({
       data: {
         name,
-        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         vendorId,
         loaUrl: loaUrl,
         productImages: productImagesUrls,
         termsAccepted: true,
-        status: "PENDING"
-      }
+        status: "PENDING",
+      },
     });
 
     revalidatePath("/vendor/brands");
