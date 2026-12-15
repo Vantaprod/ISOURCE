@@ -1,39 +1,38 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+const SESSION_COOKIE = 'isource_session';
+
 export function middleware(request: NextRequest) {
   const hostname = request.headers.get('host') || '';
   const { pathname } = request.nextUrl;
-  const session = request.cookies.get('session');
+  const session = request.cookies.get(SESSION_COOKIE);
 
   const isSellerDomain = hostname.includes('sellers.isourcemarket.com');
 
   if (isSellerDomain) {
-    // 1. Root → vendor dashboard
+    // 1. Root -> vendor dashboard
     if (pathname === '/') {
       return NextResponse.redirect(new URL('/vendor', request.url));
     }
-    
-    // 2. Login → seller-specific login
+
+    // 2. Login -> seller-specific login
     if (pathname === '/login') {
       return NextResponse.redirect(new URL('/vendor/sign-in', request.url));
     }
 
-    // 3. Sell → ALLOW IT TO PASS THROUGH (do not redirect, this is the form)
-    
-    // 4. Protect vendor routes, but ALLOW the sign-in page
+    // 3. Protect vendor routes, but allow sign-in
     if (pathname.startsWith('/vendor') && !pathname.startsWith('/vendor/sign-in')) {
       if (!session) {
         return NextResponse.redirect(new URL('/vendor/sign-in', request.url));
       }
     }
-    
-    // 5. Rewrite other paths (e.g., /orders -> /vendor/orders)
-    // Explicitly exclude /sell from this rewrite
+
+    // 4. Rewrite other paths (e.g. /orders -> /vendor/orders)
     if (
-      !pathname.startsWith('/vendor') && 
-      !pathname.startsWith('/sell') && 
-      !pathname.startsWith('/_next') && 
+      !pathname.startsWith('/vendor') &&
+      !pathname.startsWith('/sell') &&
+      !pathname.startsWith('/_next') &&
       !pathname.startsWith('/api') &&
       !pathname.includes('.')
     ) {
