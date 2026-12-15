@@ -3,27 +3,30 @@ import { logoutAction } from "@/app/actions/auth";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import { 
-  LogOut, 
-  LayoutDashboard, 
-  ShoppingBag, 
-  Users, 
-  Store, 
-  Box, 
-  Truck, 
-  Megaphone, 
-  Settings, 
-  ShieldCheck, 
+import {
+  LogOut,
+  LayoutDashboard,
+  ShoppingBag,
+  Users,
+  Store,
+  Box,
+  Truck,
+  Megaphone,
+  Settings,
+  ShieldCheck,
   CreditCard,
-  ChevronRight
+  ChevronRight,
 } from "lucide-react";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
+
   if (!session?.userId) redirect("/login");
 
-  // Basic role check (assuming role is on session)
-  // if (session.role !== "ADMIN") redirect("/");
+  // ✅ Enforce admin role
+  if (session.role !== "ADMIN") {
+    redirect("/login");
+  }
 
   const navItems = [
     { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -49,8 +52,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
           {navItems.map((item) => (
-            <Link 
-              key={item.href} 
+            <Link
+              key={item.href}
               href={item.href}
               className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
             >
@@ -62,7 +65,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
         <div className="p-4 border-t border-slate-800">
           <form action={logoutAction}>
-            <button type="submit" className="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium text-red-400 hover:text-red-300 hover:bg-slate-800 rounded-lg transition-colors">
+            <button
+              type="submit"
+              className="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium text-red-400 hover:text-red-300 hover:bg-slate-800 rounded-lg transition-colors"
+            >
               <LogOut className="h-4 w-4" /> Sign Out
             </button>
           </form>
@@ -86,9 +92,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </header>
 
         {/* Page Content */}
-        <div className="p-8">
-          {children}
-        </div>
+        <div className="p-8">{children}</div>
       </main>
     </div>
   );

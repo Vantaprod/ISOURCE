@@ -9,7 +9,11 @@ export function middleware(request: NextRequest) {
   const session = request.cookies.get(SESSION_COOKIE);
 
   const isSellerDomain = hostname.includes('sellers.isourcemarket.com');
+  const isAdminDomain = hostname.includes('admin.isourcemarket.com');
 
+  // ============================================================
+  // SELLER SUBDOMAIN (existing behavior preserved)
+  // ============================================================
   if (isSellerDomain) {
     // 1. Root -> vendor dashboard
     if (pathname === '/') {
@@ -38,8 +42,44 @@ export function middleware(request: NextRequest) {
     ) {
       return NextResponse.rewrite(new URL(`/vendor${pathname}`, request.url));
     }
+
+    return NextResponse.next();
   }
 
+  // ============================================================
+  // ADMIN SUBDOMAIN
+  // ============================================================
+  if (isAdminDomain) {
+    // 1. Root -> admin dashboard if session exists, otherwise admin login page
+    if (pathname === '/') {
+      return NextResponse.redirect(
+        new URL(session ? '/admin' : '/login', request.url)
+      );
+    }
+
+    // 2. Protect /admin routes
+    if (pathname.startsWith('/admin') && !session) {
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
+
+    // 3. Allow login, admin pages, API, Next internals, and static files
+    if (
+      pathname === '/login' ||
+      pathname.startsWith('/admin') ||
+      pathname.startsWith('/api') ||
+      pathname.startsWith('/_next') ||
+      pathname.includes('.')
+    ) {
+      return NextResponse.next();
+    }
+
+    // 4. Everything else on admin domain -> redirect to admin or login
+    return NextResponse.redirect(
+      new URL(session ? '/admin' : '/login', request.url)
+    );
+  }
+
+  // Main storefront domain
   return NextResponse.next();
 }
 
