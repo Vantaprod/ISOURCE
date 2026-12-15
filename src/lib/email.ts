@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Resend } from "resend";
 
 if (!process.env.RESEND_API_KEY) {
@@ -14,12 +15,62 @@ function escapeHtml(str: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const UNITLESS_CSS_PROPS = new Set([
+  "animationIterationCount",
+  "aspectRatio",
+  "borderImageOutset",
+  "borderImageSlice",
+  "borderImageWidth",
+  "boxFlex",
+  "boxFlexGroup",
+  "boxOrdinalGroup",
+  "columnCount",
+  "columns",
+  "flex",
+  "flexGrow",
+  "flexPositive",
+  "flexShrink",
+  "flexNegative",
+  "flexOrder",
+  "gridArea",
+  "gridRow",
+  "gridRowEnd",
+  "gridRowSpan",
+  "gridRowStart",
+  "gridColumn",
+  "gridColumnEnd",
+  "gridColumnSpan",
+  "gridColumnStart",
+  "fontWeight",
+  "lineClamp",
+  "lineHeight",
+  "opacity",
+  "order",
+  "orphans",
+  "tabSize",
+  "widows",
+  "zIndex",
+  "zoom",
+  "fillOpacity",
+  "floodOpacity",
+  "stopOpacity",
+  "strokeDasharray",
+  "strokeDashoffset",
+  "strokeMiterlimit",
+  "strokeOpacity",
+  "strokeWidth",
+]);
+
 function styleObjToCss(style: Record<string, any>): string {
   return Object.entries(style)
     .filter(([, v]) => v !== undefined && v !== null && v !== false)
     .map(([k, v]) => {
       const prop = k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
-      return `${prop}:${v}`;
+      let val = v;
+      if (typeof v === "number" && v !== 0 && !UNITLESS_CSS_PROPS.has(k)) {
+        val = `${v}px`;
+      }
+      return `${prop}:${val}`;
     })
     .join(";");
 }
@@ -53,7 +104,6 @@ function renderNode(node: any): string {
   if (typeof node === "object" && "type" in node) {
     const { type, props } = node;
 
-    // Functional component
     if (typeof type === "function") {
       try {
         return renderNode(type(props));
@@ -63,7 +113,6 @@ function renderNode(node: any): string {
       }
     }
 
-    // Fragment or unknown symbol
     if (typeof type === "symbol" || !type) {
       return renderNode(props?.children);
     }
@@ -87,7 +136,9 @@ function renderNode(node: any): string {
             k === "className" ? "class" : k === "htmlFor" ? "for" : k;
 
           if (k === "style" && typeof v === "object") {
-            attrs.push(`style="${escapeHtml(styleObjToCss(v as Record<string, any>))}"`);
+            attrs.push(
+              `style="${escapeHtml(styleObjToCss(v as Record<string, any>))}"`
+            );
           } else if (typeof v === "boolean") {
             if (v) attrs.push(attrName);
           } else {
@@ -111,10 +162,7 @@ function renderNode(node: any): string {
   return "";
 }
 
-function renderReactToHtml(react: any): string {
-  const rendered = typeof react === "function" ? react({}) : react;
-  const body = renderNode(rendered);
-
+function wrapHtml(body: string): string {
   if (
     body.trim().toLowerCase().startsWith("<!doctype") ||
     body.trim().toLowerCase().startsWith("<html")
@@ -134,6 +182,26 @@ function renderReactToHtml(react: any): string {
 </html>`;
 }
 
+async function renderReactToHtml(react: any): Promise<string> {
+  const element =
+    typeof react === "function" ? React.createElement(react) : react;
+
+  // Prefer real react-dom/server dynamically so @react-email/components
+  // (which may use React context/hooks) renders correctly.
+  try {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const body = renderToStaticMarkup(element as React.ReactElement);
+    return wrapHtml(body);
+  } catch (err) {
+    console.error(
+      "[EMAIL] react-dom/server failed, falling back to custom serializer:",
+      err
+    );
+    const body = renderNode(element);
+    return wrapHtml(body);
+  }
+}
+
 export async function sendEmail({
   to,
   subject,
@@ -146,14 +214,16 @@ export async function sendEmail({
   html?: string;
 }) {
   try {
-    const finalHtml = html ?? (react ? renderReactToHtml(react) : "");
+    const finalHtml = html ?? (react ? await renderReactToHtml(react) : "");
 
     if (!finalHtml) {
       return { success: false, error: new Error("No email content provided") };
     }
 
     const data = await resend.emails.send({
-      from: process.env.EMAIL_FROM || "Isource <onboarding@resend.dev>",
+      from:
+        process.env.EMAIL_FROM ||
+        "Isource <notifications@notifications.isourcemarket.com>",
       to,
       subject,
       html: finalHtml,

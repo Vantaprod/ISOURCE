@@ -1,12 +1,16 @@
 ﻿"use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Package, ShoppingBag, Store, Wallet, Settings, LogOut, Megaphone, BarChart3, Users, MessageSquare } from "lucide-react";
+import { 
+  LayoutDashboard, Package, ShoppingBag, Store, Wallet, 
+  Settings, LogOut, Megaphone, BarChart3, Users, MessageSquare, Bell 
+} from "lucide-react";
 
 const NAV_ITEMS = [
   { name: "Dashboard", href: "/vendor", icon: LayoutDashboard },
   { name: "Products", href: "/vendor/products", icon: Package },
   { name: "Orders", href: "/vendor/orders", icon: ShoppingBag },
+  { name: "Notifications", href: "/vendor/notifications", icon: Bell },
   { name: "Storefront", href: "/vendor/store", icon: Store },
   { name: "Analytics", href: "/vendor/store/analytics", icon: BarChart3 },
   { name: "Followers", href: "/vendor/followers", icon: Users },

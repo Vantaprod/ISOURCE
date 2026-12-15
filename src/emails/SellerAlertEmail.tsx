@@ -2,11 +2,12 @@ import * as React from "react";
 
 interface SellerAlertEmailProps {
   sellerName: string;
-  storeName: string;
+  storeName?: string;
   subject: string;
   message: string;
   actionUrl: string;
   actionLabel?: string;
+  badge?: string;
 }
 
 export default function SellerAlertEmail({
@@ -15,7 +16,8 @@ export default function SellerAlertEmail({
   subject,
   message,
   actionUrl,
-  actionLabel = "Open Seller Dashboard",
+  actionLabel = "Open Dashboard",
+  badge = "Seller",
 }: SellerAlertEmailProps) {
   return (
     <div
@@ -40,10 +42,12 @@ export default function SellerAlertEmail({
         >
           Isource
         </span>
-        <span style={{ fontWeight: 800, fontSize: 22, color: "#f97316" }}>
-          {" "}
-          Seller
-        </span>
+        {badge ? (
+          <span style={{ fontWeight: 800, fontSize: 22, color: "#f97316" }}>
+            {" "}
+            {badge}
+          </span>
+        ) : null}
       </div>
 
       <h2 style={{ color: "#0f172a", margin: "0 0 12px", fontSize: 20 }}>
@@ -104,8 +108,12 @@ export default function SellerAlertEmail({
         }}
       >
         — The Isource Team
-        <br />
-        Store: {storeName}
+        {storeName ? (
+          <>
+            <br />
+            Store: {storeName}
+          </>
+        ) : null}
       </p>
     </div>
   );
