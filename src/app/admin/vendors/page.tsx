@@ -14,7 +14,9 @@ export default async function AdminVendorsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-charcoal">Vendor Management</h1>
-        <p className="text-sm text-muted">Approve, suspend, or monitor marketplace sellers.</p>
+        <p className="text-sm text-muted">
+          Approve, suspend, or monitor marketplace sellers.
+        </p>
       </div>
 
       <div className="rounded-xl border border-border bg-white overflow-hidden">
@@ -31,14 +33,18 @@ export default async function AdminVendorsPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {vendors.map((v) => (
-                <VendorRow key={v.id} vendor={{
-                  id: v.id,
-                  name: v.name,
-                  email: v.user.email,
-                  productCount: v._count.products,
-                  location: v.location || "Nigeria",
-                  status: v.status
-                }} />
+                <VendorRow
+                  key={v.id}
+                  vendor={{
+                    id: v.id,
+                    slug: v.slug,
+                    name: v.name,
+                    email: v.user.email,
+                    productCount: v._count.products,
+                    location: v.location || "Nigeria",
+                    status: v.status,
+                  }}
+                />
               ))}
             </tbody>
           </table>
@@ -47,7 +53,9 @@ export default async function AdminVendorsPage() {
           <div className="p-10 text-center">
             <Store className="mx-auto text-muted mb-3" size={32} />
             <p className="text-charcoal font-medium">No vendors yet</p>
-            <p className="text-sm text-muted mt-1">Vendors will appear here after they apply via the /sell page.</p>
+            <p className="text-sm text-muted mt-1">
+              Vendors will appear here after they apply via the /sell page.
+            </p>
           </div>
         )}
       </div>
