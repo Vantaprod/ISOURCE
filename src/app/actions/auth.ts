@@ -5,6 +5,20 @@ import { compare, hash } from "bcryptjs";
 import { redirect } from "next/navigation";
 import { createSession, deleteSession, type Workspace } from "@/lib/session";
 
+function sanitizeNext(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+  if (
+    trimmed.includes("\\") ||
+    trimmed.includes("\n") ||
+    trimmed.includes("\r")
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
 function buildWorkspaces(user: {
   id: string;
   name: string | null;
@@ -33,12 +47,13 @@ function buildWorkspaces(user: {
 export async function loginAction(formData: FormData) {
   const email = (formData.get("email") as string | null)?.trim().toLowerCase();
   const password = formData.get("password") as string | null;
+  const safeNext = sanitizeNext(formData.get("next") as string | null);
 
   if (!email || !password) {
     return { error: "Please provide email and password" };
   }
 
-  let destination = "/account";
+  let destination = safeNext || "/account";
 
   try {
     const user = await prisma.user.findUnique({
@@ -47,7 +62,10 @@ export async function loginAction(formData: FormData) {
     });
 
     if (!user || !user.passwordHash) {
-      return { error: "Account not found. Please check your email or create a new account." };
+      return {
+        error:
+          "Account not found. Please check your email or create a new account.",
+      };
     }
 
     const isValid = await compare(password, user.passwordHash);
@@ -58,7 +76,9 @@ export async function loginAction(formData: FormData) {
     const { workspaces, activeWorkspaceId } = buildWorkspaces({
       id: user.id,
       name: user.name,
-      vendor: user.vendor ? { id: user.vendor.id, name: user.vendor.name } : null,
+      vendor: user.vendor
+        ? { id: user.vendor.id, name: user.vendor.name }
+        : null,
     });
 
     await createSession({
@@ -70,12 +90,14 @@ export async function loginAction(formData: FormData) {
       activeWorkspaceId,
     });
 
-    if (user.role === "ADMIN") {
-      destination = "/admin";
-    } else if (user.vendor || user.role === "VENDOR") {
-      destination = "/vendor";
-    } else {
-      destination = "/account";
+    if (!safeNext) {
+      if (user.role === "ADMIN") {
+        destination = "/admin";
+      } else if (user.vendor || user.role === "VENDOR") {
+        destination = "/vendor";
+      } else {
+        destination = "/account";
+      }
     }
   } catch (error: any) {
     console.error("Login error:", error);
@@ -112,7 +134,10 @@ export async function adminLoginAction(formData: FormData) {
     }
 
     if (user.role !== "ADMIN") {
-      return { error: "Access denied. This portal is for Isource staff/admin accounts only." };
+      return {
+        error:
+          "Access denied. This portal is for Isource staff/admin accounts only.",
+      };
     }
 
     await createSession({
@@ -205,7 +230,9 @@ export async function vendorLoginAction(formData: FormData) {
     }
 
     if (!user.vendor && user.role !== "VENDOR") {
-      return { error: "This is the Seller login. Please use a Seller account." };
+      return {
+        error: "This is the Seller login. Please use a Seller account.",
+      };
     }
 
     const vendorName = user.vendor?.name || user.name || "My Store";
@@ -219,7 +246,11 @@ export async function vendorLoginAction(formData: FormData) {
         ...(user.vendor
           ? [{ id: user.vendor.id, type: "VENDOR" as const, name: vendorName }]
           : []),
-        { id: user.id, type: "CUSTOMER" as const, name: user.name || "Customer" },
+        {
+          id: user.id,
+          type: "CUSTOMER" as const,
+          name: user.name || "Customer",
+        },
       ],
       activeWorkspaceId: user.vendor?.id ?? user.id,
     });

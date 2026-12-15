@@ -52,7 +52,8 @@ export function Header({ user }: { user: SessionPayload | null }) {
     router.push(`/search?q=${encodeURIComponent(q)}`);
   }
 
-  const displayName = user?.name?.trim() || user?.email?.split("@")[0] || "Account";
+  const displayName =
+    user?.name?.trim() || user?.email?.split("@")[0] || "Account";
   const shortName = displayName.split(" ")[0];
   const initial = displayName.charAt(0).toUpperCase() || "A";
 
@@ -84,7 +85,10 @@ export function Header({ user }: { user: SessionPayload | null }) {
             </Link>
 
             {isAdmin ? (
-              <form role="search" className="hidden md:flex flex-1 max-w-2xl mx-auto">
+              <form
+                role="search"
+                className="hidden md:flex flex-1 max-w-2xl mx-auto"
+              >
                 <div className="flex w-full items-center h-10 rounded-lg border border-border bg-surface overflow-hidden focus-within:border-primary transition-all">
                   <Search size={18} className="ml-4 text-muted flex-shrink-0" />
                   <input
@@ -97,7 +101,11 @@ export function Header({ user }: { user: SessionPayload | null }) {
                 </div>
               </form>
             ) : (
-              <form onSubmit={submitSearch} role="search" className="hidden md:flex flex-1 max-w-3xl mx-auto">
+              <form
+                onSubmit={submitSearch}
+                role="search"
+                className="hidden md:flex flex-1 max-w-3xl mx-auto"
+              >
                 <div className="flex w-full items-center h-10 rounded-lg border border-border bg-surface overflow-hidden focus-within:border-primary transition-all">
                   <Search size={18} className="ml-4 text-muted flex-shrink-0" />
                   <input
@@ -157,12 +165,18 @@ export function Header({ user }: { user: SessionPayload | null }) {
                         <span className="hidden lg:inline font-medium text-charcoal">
                           {shortName}
                         </span>
-                        <ChevronDown size={14} className="hidden lg:inline text-muted" />
+                        <ChevronDown
+                          size={14}
+                          className="hidden lg:inline text-muted"
+                        />
                       </button>
 
                       {showMenu && (
                         <>
-                          <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
+                          <div
+                            className="fixed inset-0 z-40"
+                            onClick={() => setShowMenu(false)}
+                          />
                           <div className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border bg-white shadow-lg py-2 z-50">
                             <Link
                               href="/account"
@@ -175,7 +189,8 @@ export function Header({ user }: { user: SessionPayload | null }) {
                                 href="https://admin.isourcemarket.com"
                                 className="block px-4 py-2 text-sm text-charcoal hover:bg-surface"
                               >
-                                <ShieldAlert size={14} className="inline mr-1" /> Admin Panel
+                                <ShieldAlert size={14} className="inline mr-1" />{" "}
+                                Admin Panel
                               </Link>
                             )}
                             {user.role === "VENDOR" && (
@@ -183,7 +198,8 @@ export function Header({ user }: { user: SessionPayload | null }) {
                                 href="/vendor"
                                 className="block px-4 py-2 text-sm text-charcoal hover:bg-surface"
                               >
-                                <Store size={14} className="inline mr-1" /> Vendor Portal
+                                <Store size={14} className="inline mr-1" />{" "}
+                                Vendor Portal
                               </Link>
                             )}
                             <button
@@ -206,7 +222,14 @@ export function Header({ user }: { user: SessionPayload | null }) {
                       className="flex items-center gap-1.5 px-2 py-1 text-sm font-medium hover:text-primary"
                     >
                       <span className="h-8 w-8 rounded-full bg-surface border border-border flex items-center justify-center text-muted">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <svg
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
                           <circle cx="12" cy="8" r="4" />
                           <path d="M4 21a8 8 0 0 1 16 0" />
                         </svg>

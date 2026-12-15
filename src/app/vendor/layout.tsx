@@ -1,22 +1,31 @@
-"use client";
+import { getSession } from "@/lib/session";
+import { prisma } from "@/lib/prisma";
+import { VendorShell } from "@/components/vendor/VendorShell";
 
-import { usePathname } from "next/navigation";
-import { VendorSidebar } from "@/components/vendor/VendorSidebar";
+export default async function VendorLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const session = await getSession();
 
-export default function VendorLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  
-  if (pathname === "/vendor/sign-in") {
-    return <>{children}</>;
+  let vendor = null;
+  if (session?.userId) {
+    vendor = await prisma.vendor.findUnique({
+      where: { userId: session.userId },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        logoUrl: true,
+        status: true,
+      },
+    });
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      <VendorSidebar />
-      {/* Added p-6 md:p-8 for breathing room */}
-      <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-        {children}
-      </main>
-    </div>
+    <VendorShell user={session} vendor={vendor}>
+      {children}
+    </VendorShell>
   );
 }

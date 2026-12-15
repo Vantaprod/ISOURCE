@@ -47,17 +47,40 @@ export default function CheckoutClient({ allProducts = [], walletBalanceKobo = 0
   }, [lines, allProducts]);
 
   const vendors = useMemo(() => {
-    const vendorSet = new Map();
-    detailed.forEach(item => {
-      if (item.product?.vendor) {
-        vendorSet.set(item.product.vendor.id, { 
-          id: item.product.vendor.id, 
-          storeName: item.product.vendor.storeName,
-          address: item.product.pickupAddress || item.product.vendor.pickupAddress || "Address not specified",
-          phone: item.product.vendor.user?.phone || "Phone not specified"
+    const vendorSet = new Map<
+      string,
+      { id: string; storeName: string; address: string; phone: string }
+    >();
+
+    detailed.forEach((item) => {
+      const v: any = item.product?.vendor;
+      if (!v) return;
+
+      const vendorId = v.id || v.slug || "unknown";
+
+      const pickupAddress =
+        (item.product as any)?.pickupAddress ||
+        v.pickupAddress ||
+        v.dispatchAddress ||
+        v.location ||
+        "Address not specified";
+
+      const phone =
+        v.dispatchPhone ||
+        v.afterSalesPhone ||
+        v.user?.phone ||
+        "Phone not specified";
+
+      if (!vendorSet.has(vendorId)) {
+        vendorSet.set(vendorId, {
+          id: vendorId,
+          storeName: v.storeName || v.name || "Vendor",
+          address: pickupAddress,
+          phone,
         });
       }
     });
+
     return Array.from(vendorSet.values());
   }, [detailed]);
 
