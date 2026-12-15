@@ -5,8 +5,11 @@ if (!process.env.RESEND_API_KEY) {
   console.warn("⚠️ RESEND_API_KEY is not set. Emails will not be sent.");
 }
 
-export const resend = new Resend(process.env.RESEND_API_KEY || "re_dummy_key");
+const cleanResendKey = (process.env.RESEND_API_KEY || "re_dummy_key")
+  .replace(/[\r\n\s]+/g, "")
+  .trim();
 
+export const resend = new Resend(cleanResendKey);
 function escapeHtml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
