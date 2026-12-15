@@ -1,15 +1,23 @@
 import * as React from "react";
 import { Resend } from "resend";
 
-if (!process.env.RESEND_API_KEY) {
-  console.warn("⚠️ RESEND_API_KEY is not set. Emails will not be sent.");
-}
-
-const cleanResendKey = (process.env.RESEND_API_KEY || "re_dummy_key")
+const cleanResendKey = (process.env.RESEND_API_KEY || "")
   .replace(/[\r\n\s]+/g, "")
   .trim();
 
-export const resend = new Resend(cleanResendKey);
+if (!cleanResendKey) {
+  console.warn("⚠️ RESEND_API_KEY is not set. Emails will not be sent.");
+}
+
+export const resend = new Resend(cleanResendKey || "re_dummy_key");
+
+const cleanFrom = (
+  process.env.EMAIL_FROM ||
+  "Isource <notifications@notifications.isourcemarket.com>"
+)
+  .replace(/[\r\n]+/g, " ")
+  .trim();
+
 function escapeHtml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
@@ -189,8 +197,6 @@ async function renderReactToHtml(react: any): Promise<string> {
   const element =
     typeof react === "function" ? React.createElement(react) : react;
 
-  // Prefer real react-dom/server dynamically so @react-email/components
-  // (which may use React context/hooks) renders correctly.
   try {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const body = renderToStaticMarkup(element as React.ReactElement);
@@ -223,16 +229,17 @@ export async function sendEmail({
       return { success: false, error: new Error("No email content provided") };
     }
 
+    const cleanTo = to.replace(/[\r\n\s]+/g, "");
+    const cleanSubject = subject.replace(/[\r\n]+/g, " ").trim();
+
     const data = await resend.emails.send({
-      from:
-        process.env.EMAIL_FROM ||
-        "Isource <notifications@notifications.isourcemarket.com>",
-      to,
-      subject,
+      from: cleanFrom,
+      to: cleanTo,
+      subject: cleanSubject,
       html: finalHtml,
     });
 
-    console.log(`[Email Sent] ${subject} to ${to}`, data);
+    console.log(`[Email Sent] ${cleanSubject} to ${cleanTo}`, data);
     return { success: true, data };
   } catch (error) {
     console.error(`[Email Failed] ${subject} to ${to}`, error);
