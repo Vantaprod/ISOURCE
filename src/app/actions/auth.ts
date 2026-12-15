@@ -61,7 +61,6 @@ export async function loginAction(formData: FormData) {
       vendor: user.vendor ? { id: user.vendor.id, name: user.vendor.name } : null,
     });
 
-    // ✅ Writes the correct JWT cookie: isource_session
     await createSession({
       userId: user.id,
       email: user.email,
@@ -71,7 +70,6 @@ export async function loginAction(formData: FormData) {
       activeWorkspaceId,
     });
 
-    // Decide destination, but redirect OUTSIDE try/catch
     if (user.role === "ADMIN") {
       destination = "/admin";
     } else if (user.vendor || user.role === "VENDOR") {
@@ -85,6 +83,54 @@ export async function loginAction(formData: FormData) {
   }
 
   redirect(destination);
+}
+
+// ============================================================
+// Staff / Admin Login (strictly ADMIN role)
+// ============================================================
+export async function adminLoginAction(formData: FormData) {
+  const email = (formData.get("email") as string | null)?.trim().toLowerCase();
+  const password = formData.get("password") as string | null;
+
+  if (!email || !password) {
+    return { error: "Please provide email and password" };
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { vendor: true },
+    });
+
+    if (!user || !user.passwordHash) {
+      return { error: "Account not found." };
+    }
+
+    const isValid = await compare(password, user.passwordHash);
+    if (!isValid) {
+      return { error: "Invalid password. Please try again." };
+    }
+
+    if (user.role !== "ADMIN") {
+      return { error: "Access denied. This portal is for Isource staff/admin accounts only." };
+    }
+
+    await createSession({
+      userId: user.id,
+      email: user.email,
+      name: user.name ?? "",
+      role: user.role,
+      workspaces: [
+        { id: user.id, type: "CUSTOMER" as const, name: user.name || "Admin" },
+      ],
+      activeWorkspaceId: user.id,
+    });
+  } catch (error: any) {
+    console.error("Admin login error:", error);
+    return { error: "An unexpected error occurred. Please try again." };
+  }
+
+  redirect("/admin");
 }
 
 // ============================================================
@@ -158,7 +204,6 @@ export async function vendorLoginAction(formData: FormData) {
       return { error: "Invalid password. Please try again." };
     }
 
-    // Strict check: must be a vendor
     if (!user.vendor && user.role !== "VENDOR") {
       return { error: "This is the Seller login. Please use a Seller account." };
     }
