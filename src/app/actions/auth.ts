@@ -1,22 +1,49 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { compare } from "bcryptjs";
-import { cookies } from "next/headers";
+import { compare, hash } from "bcryptjs";
 import { redirect } from "next/navigation";
+import { createSession, deleteSession, type Workspace } from "@/lib/session";
+
+function buildWorkspaces(user: {
+  id: string;
+  name: string | null;
+  vendor: { id: string; name: string } | null;
+}): { workspaces: Workspace[]; activeWorkspaceId: string } {
+  const workspaces: Workspace[] = [];
+
+  if (user.vendor) {
+    workspaces.push({
+      id: user.vendor.id,
+      type: "VENDOR",
+      name: user.vendor.name || "My Store",
+    });
+  }
+
+  workspaces.push({
+    id: user.id,
+    type: "CUSTOMER",
+    name: user.name || "Customer",
+  });
+
+  const activeWorkspaceId = user.vendor ? user.vendor.id : user.id;
+  return { workspaces, activeWorkspaceId };
+}
 
 export async function loginAction(formData: FormData) {
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
+  const email = (formData.get("email") as string | null)?.trim().toLowerCase();
+  const password = formData.get("password") as string | null;
 
   if (!email || !password) {
     return { error: "Please provide email and password" };
   }
 
+  let destination = "/account";
+
   try {
-    const user = await prisma.user.findUnique({ 
+    const user = await prisma.user.findUnique({
       where: { email },
-      include: { vendor: true } 
+      include: { vendor: true },
     });
 
     if (!user || !user.passwordHash) {
@@ -28,42 +55,45 @@ export async function loginAction(formData: FormData) {
       return { error: "Invalid password. Please try again." };
     }
 
-    // Set the session cookie
-    (await cookies()).set("session", JSON.stringify({ 
-      userId: user.id, 
-      role: user.role,
-      email: user.email,
-      name: user.name
-    }), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-      path: "/",
+    const { workspaces, activeWorkspaceId } = buildWorkspaces({
+      id: user.id,
+      name: user.name,
+      vendor: user.vendor ? { id: user.vendor.id, name: user.vendor.name } : null,
     });
 
-    // 🚦 SMART REDIRECTION BASED ON ROLE
-    if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
-      redirect("/admin");
-    } else if (user.vendor || user.role === "VENDOR") {
-      redirect("/vendor");
-    } else {
-      redirect("/account");
-    }
+    // ✅ Writes the correct JWT cookie: isource_session
+    await createSession({
+      userId: user.id,
+      email: user.email,
+      name: user.name ?? "",
+      role: user.role,
+      workspaces,
+      activeWorkspaceId,
+    });
 
+    // Decide destination, but redirect OUTSIDE try/catch
+    if (user.role === "ADMIN") {
+      destination = "/admin";
+    } else if (user.vendor || user.role === "VENDOR") {
+      destination = "/vendor";
+    } else {
+      destination = "/account";
+    }
   } catch (error: any) {
-    // If Next.js throws a redirect error, we must re-throw it
-    if (error.message === "NEXT_REDIRECT") throw error;
     console.error("Login error:", error);
     return { error: "An unexpected error occurred. Please try again." };
   }
+
+  redirect(destination);
 }
+
 // ============================================================
 // Customer Registration
 // ============================================================
 export async function registerCustomer(formData: FormData) {
-  const name = formData.get("name") as string;
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
+  const name = (formData.get("name") as string | null)?.trim();
+  const email = (formData.get("email") as string | null)?.trim().toLowerCase();
+  const password = formData.get("password") as string | null;
 
   if (!name || !email || !password) {
     return { error: "All fields are required" };
@@ -76,7 +106,6 @@ export async function registerCustomer(formData: FormData) {
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) return { error: "An account with this email already exists" };
 
-    const { hash } = await import("bcryptjs");
     const passwordHash = await hash(password, 10);
 
     await prisma.user.create({
@@ -96,29 +125,28 @@ export async function registerCustomer(formData: FormData) {
 }
 
 // ============================================================
-// Logout (used by Header + Admin layout)
+// Logout
 // ============================================================
 export async function logoutAction() {
-  const { cookies } = await import("next/headers");
-  (await cookies()).delete("session");
-  const { redirect } = await import("next/navigation");
+  await deleteSession();
   redirect("/");
 }
+
 // ============================================================
 // Vendor-Specific Login
 // ============================================================
 export async function vendorLoginAction(formData: FormData) {
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
+  const email = (formData.get("email") as string | null)?.trim().toLowerCase();
+  const password = formData.get("password") as string | null;
 
   if (!email || !password) {
     return { error: "Please provide email and password" };
   }
 
   try {
-    const user = await prisma.user.findUnique({ 
+    const user = await prisma.user.findUnique({
       where: { email },
-      include: { vendor: true } 
+      include: { vendor: true },
     });
 
     if (!user || !user.passwordHash) {
@@ -130,30 +158,30 @@ export async function vendorLoginAction(formData: FormData) {
       return { error: "Invalid password. Please try again." };
     }
 
-    // 🚨 THE STRICT CHECK: Must be a vendor
+    // Strict check: must be a vendor
     if (!user.vendor && user.role !== "VENDOR") {
       return { error: "This is the Seller login. Please use a Seller account." };
     }
 
-    // Set session cookie
-    (await cookies()).set("session", JSON.stringify({ 
-      userId: user.id, 
-      role: user.role,
+    const vendorName = user.vendor?.name || user.name || "My Store";
+
+    await createSession({
+      userId: user.id,
       email: user.email,
-      name: user.name
-    }), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24 * 7,
-      path: "/",
+      name: user.name ?? "",
+      role: user.role,
+      workspaces: [
+        ...(user.vendor
+          ? [{ id: user.vendor.id, type: "VENDOR" as const, name: vendorName }]
+          : []),
+        { id: user.id, type: "CUSTOMER" as const, name: user.name || "Customer" },
+      ],
+      activeWorkspaceId: user.vendor?.id ?? user.id,
     });
-
-    // Send strictly to the vendor dashboard
-    redirect("/vendor");
-
   } catch (error: any) {
-    if (error.message === "NEXT_REDIRECT") throw error;
     console.error("Vendor login error:", error);
     return { error: "An unexpected error occurred. Please try again." };
   }
+
+  redirect("/vendor");
 }
