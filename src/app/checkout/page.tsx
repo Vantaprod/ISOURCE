@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import CheckoutClient from "./CheckoutClient";
+import { getPaymentSettings } from "@/lib/payment-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,10 @@ export default async function CheckoutPage() {
     redirect("/login?next=/checkout");
   }
 
-  const allProducts = await getAllProducts();
+  const [allProducts, paymentSettings] = await Promise.all([
+    getAllProducts(),
+    getPaymentSettings(),
+  ]);
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
@@ -26,6 +30,7 @@ export default async function CheckoutPage() {
     <CheckoutClient
       allProducts={allProducts}
       walletBalanceKobo={walletBalanceKobo}
+      paymentSettings={paymentSettings}
     />
   );
 }
