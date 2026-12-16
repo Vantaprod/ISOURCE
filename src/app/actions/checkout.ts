@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { generateFinanceDeliveriesForOrder } from "./generate-deliveries";
 import { getPaymentSettings } from "@/lib/payment-settings";
+import { hasAcceptedTerms } from "@/lib/terms";
 
 export async function processCheckout(data: {
   items: any[];
@@ -21,18 +22,32 @@ export async function processCheckout(data: {
   const session = await getSession();
   if (!session?.userId) return { error: "Please log in to checkout" };
 
+  // ✅ Terms & Conditions gate (server-side)
+  if (!(await hasAcceptedTerms())) {
+    return {
+      error:
+        "You must accept the Terms & Conditions before checkout. Please refresh the page and accept the terms to continue.",
+    };
+  }
+
   // 🚦 Server-side enforcement of admin payment method toggles
   try {
     const paymentSettings = await getPaymentSettings();
 
-    if (data.paymentMethod === "MANUAL" && !paymentSettings.payOnPickupEnabled) {
+    if (
+      data.paymentMethod === "MANUAL" &&
+      !paymentSettings.payOnPickupEnabled
+    ) {
       return {
         error:
           "Pay on Pickup (Cash/Transfer) is coming soon and is currently unavailable. Please use Pay Now (Online).",
       };
     }
 
-    if (data.paymentMethod === "PAYSTACK" && !paymentSettings.payNowEnabled) {
+    if (
+      data.paymentMethod === "PAYSTACK" &&
+      !paymentSettings.payNowEnabled
+    ) {
       return {
         error:
           "Online payment is currently disabled. Please choose another available payment method.",
@@ -124,7 +139,8 @@ export async function processCheckout(data: {
           subtotalKobo: totalSubtotalKobo,
           deliveryKobo: totalShippingKobo,
           status: walletCoversAll ? "PROCESSING" : "PENDING",
-          deliveryMethod: deliveryType === "PICKUP" ? "pickup" : "home-delivery",
+          deliveryMethod:
+            deliveryType === "PICKUP" ? "pickup" : "home-delivery",
           paymentMethod: paymentMethod as any,
           shippingFirstName,
           shippingLastName,

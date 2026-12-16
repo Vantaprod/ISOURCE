@@ -8,6 +8,7 @@ import { logAudit } from "@/lib/audit";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 import { notify } from "@/lib/notify";
 import { sendEmail } from "@/lib/email";
+import { hasAcceptedTerms } from "@/lib/terms";
 import ProductModerationEmail from "@/emails/ProductModeration";
 
 const APP_URL =
@@ -314,6 +315,15 @@ export async function updateProduct(id: string, prevState: any, formData: FormDa
     if (!session?.userId) throw new Error("Unauthorized");
 
     const vendorId = await getVendorId();
+    if (!(await hasAcceptedTerms())) {
+      if (!(await hasAcceptedTerms())) {
+  return { error: "You must accept the Terms & Conditions to list wholesale products." };
+}
+  return { error: "You must accept the Terms & Conditions to update products." };
+}
+    if (!(await hasAcceptedTerms())) {
+  return { error: "You must accept the Terms & Conditions to list products." };
+}
     const rawData = Object.fromEntries(formData.entries());
     rawData.warrantyTypes = formData.getAll("warrantyTypes") as string[];
 
@@ -421,6 +431,9 @@ export async function createBulkProduct(prevState: any, formData: FormData) {
     if (!session?.userId) throw new Error("Unauthorized");
 
     const vendorId = await getVendorId();
+    if (!(await hasAcceptedTerms())) {
+  return { error: "You must accept the Terms & Conditions to register a brand." };
+}
     const rawData = Object.fromEntries(formData.entries());
 
     if (rawData.priceNaira) rawData.priceNaira = String(rawData.priceNaira).replace(/,/g, "");
