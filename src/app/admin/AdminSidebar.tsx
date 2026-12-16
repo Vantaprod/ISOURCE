@@ -13,6 +13,7 @@ import {
   Megaphone,
   Settings,
   ShieldCheck,
+  FileText,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 
@@ -25,6 +26,7 @@ const navItems = [
   { href: "/admin/advertising", label: "Advertising", icon: Megaphone },
   { href: "/admin/moderation", label: "Moderation", icon: ShieldCheck },
   { href: "/admin/brands", label: "Brands", icon: Box },
+  { href: "/admin/policies", label: "Policies", icon: FileText },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -34,7 +36,10 @@ export function AdminSidebar() {
   return (
     <aside className="w-64 bg-slate-900 text-white flex flex-col fixed inset-y-0 z-50">
       <div className="h-16 flex items-center px-6 border-b border-slate-800">
-        <Link href="/admin" className="text-xl font-extrabold text-[#f97316] tracking-tight">
+        <Link
+          href="/admin"
+          className="text-xl font-extrabold text-[#f97316] tracking-tight"
+        >
           Isource <span className="text-white">Admin</span>
         </Link>
       </div>
@@ -43,7 +48,9 @@ export function AdminSidebar() {
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||
-            (item.href !== "/admin" && pathname.startsWith(item.href));
+            (item.href !== "/admin" &&
+              !!pathname &&
+              pathname.startsWith(item.href));
 
           return (
             <Link
