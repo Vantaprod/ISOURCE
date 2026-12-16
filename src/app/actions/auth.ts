@@ -108,7 +108,7 @@ export async function loginAction(formData: FormData) {
 }
 
 // ============================================================
-// Staff / Admin Login (strictly ADMIN role)
+// Staff / Admin Login
 // ============================================================
 export async function adminLoginAction(formData: FormData) {
   const email = (formData.get("email") as string | null)?.trim().toLowerCase();
@@ -162,37 +162,71 @@ export async function adminLoginAction(formData: FormData) {
 // Customer Registration
 // ============================================================
 export async function registerCustomer(formData: FormData) {
-  const name = (formData.get("name") as string | null)?.trim();
+  const firstName = (formData.get("firstName") as string | null)?.trim() || "";
+  const lastName = (formData.get("lastName") as string | null)?.trim() || "";
+  const fallbackName = (formData.get("name") as string | null)?.trim() || "";
+  const name = `${firstName} ${lastName}`.trim() || fallbackName;
+
   const email = (formData.get("email") as string | null)?.trim().toLowerCase();
+  const phone = (formData.get("phone") as string | null)?.trim() || null;
   const password = formData.get("password") as string | null;
+  const safeNext = sanitizeNext(formData.get("next") as string | null);
 
   if (!name || !email || !password) {
-    return { error: "All fields are required" };
+    return { error: "Please fill in all required fields." };
   }
   if (password.length < 8) {
-    return { error: "Password must be at least 8 characters" };
+    return { error: "Password must be at least 8 characters." };
   }
 
   try {
     const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) return { error: "An account with this email already exists" };
+    if (existing) {
+      return { error: "An account with this email already exists." };
+    }
 
     const passwordHash = await hash(password, 10);
 
-    await prisma.user.create({
+    const user = await prisma.user.create({
       data: {
         name,
         email,
+        phone,
         passwordHash,
         role: "CUSTOMER",
       },
     });
 
-    return { success: true, message: "Account created. Please log in." };
+    // Auto sign-in so the user goes straight to checkout
+    await createSession({
+      userId: user.id,
+      email: user.email,
+      name: user.name || name,
+      role: user.role,
+      workspaces: [
+        {
+          id: user.id,
+          type: "CUSTOMER",
+          name: user.name || name,
+        },
+      ],
+      activeWorkspaceId: user.id,
+    });
+
+    return {
+      success: true,
+      message: "Account created.",
+      redirectTo: safeNext || "/account",
+    };
   } catch (error: any) {
     console.error("Registration error:", error);
     return { error: "Failed to create account. Please try again." };
   }
+}
+
+// Alias for any other file importing registerAction
+export async function registerAction(formData: FormData) {
+  return registerCustomer(formData);
 }
 
 // ============================================================
