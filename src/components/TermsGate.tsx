@@ -8,16 +8,13 @@ import { MarkdownLite } from "./MarkdownLite";
 import type { Policy } from "@/lib/policies-shared";
 
 const TERMS_COOKIE = "isource_terms_v1";
-const DECLINE_STORAGE_KEY = "isource_terms_declined_session";
 
 const SKIP_PATHS = [
   "/terms",
   "/privacy",
   "/cookies",
-  "/login",
-  "/register",
+  "/policies",
   "/admin-login",
-  "/vendor/sign-in",
 ];
 
 function setTermsCookie(value: string) {
@@ -35,6 +32,7 @@ function getTermsCookie(): string | null {
 
 function shouldSkipPath(pathname: string | null): boolean {
   if (!pathname) return false;
+  if (pathname.startsWith("/admin")) return true;
   return SKIP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
@@ -42,31 +40,45 @@ export function TermsGate({ termsPolicy }: { termsPolicy?: Policy }) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [show, setShow] = useState(false);
+  const [declined, setDeclined] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     const cookieVal = getTermsCookie();
-    if (cookieVal === "accepted") { setShow(false); return; }
-    if (pathname?.startsWith("/admin")) { setShow(false); return; }
-    if (shouldSkipPath(pathname)) { setShow(false); return; }
-    try {
-      if (sessionStorage.getItem(DECLINE_STORAGE_KEY) === "1") { setShow(false); return; }
-    } catch {}
+
+    if (shouldSkipPath(pathname)) {
+      setShow(false);
+      return;
+    }
+
+    if (cookieVal === "accepted") {
+      setShow(false);
+      setDeclined(false);
+      return;
+    }
+
+    if (cookieVal === "declined") {
+      setShow(true);
+      setDeclined(true);
+      return;
+    }
+
     setShow(true);
+    setDeclined(false);
   }, [pathname]);
 
   if (!mounted || !show) return null;
 
   function accept() {
     setTermsCookie("accepted");
-    try { sessionStorage.removeItem(DECLINE_STORAGE_KEY); } catch {}
     setShow(false);
+    setDeclined(false);
+    window.location.reload();
   }
 
   function decline() {
     setTermsCookie("declined");
-    try { sessionStorage.setItem(DECLINE_STORAGE_KEY, "1"); } catch {}
-    setShow(false);
+    setDeclined(true);
   }
 
   const title = termsPolicy?.title || "Terms & Conditions";
@@ -84,21 +96,42 @@ All payments are processed securely via our payment partners. Refunds are handle
 
   return (
     <div className="fixed inset-0 z-[9999] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="terms-modal-title" className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="terms-modal-title"
+        className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
+      >
         <div className="p-6 border-b border-slate-200">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 bg-orange-100 text-[#f97316] rounded-full flex items-center justify-center shrink-0">
               <FileText className="h-5 w-5" />
             </div>
             <div>
-              <h2 id="terms-modal-title" className="text-xl font-extrabold text-slate-900">{title}</h2>
-              <p className="text-sm text-slate-500">Please review and accept to use Isource</p>
+              <h2 id="terms-modal-title" className="text-xl font-extrabold text-slate-900">
+                {declined ? "Terms & Conditions Required" : title}
+              </h2>
+              <p className="text-sm text-slate-500">
+                {declined
+                  ? "You declined the Terms & Conditions. You must accept to use Isource."
+                  : "Please review and accept to use Isource"}
+              </p>
             </div>
           </div>
         </div>
 
         <div className="p-6 overflow-y-auto flex-1">
-          <MarkdownLite content={content} className="text-sm text-slate-700" />
+          {declined ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <p className="font-bold">Access blocked</p>
+              <p className="mt-1">
+                Without accepting the Terms & Conditions you cannot browse, shop, checkout, or sell on Isource.
+              </p>
+            </div>
+          ) : (
+            <MarkdownLite content={content} className="text-sm text-slate-700" />
+          )}
+
           <p className="text-xs text-slate-500 pt-2 mt-4 border-t border-slate-100">
             <Link href="/terms" target="_blank" className="text-[#f97316] hover:underline font-semibold">
               Read the full {title}
@@ -108,15 +141,27 @@ All payments are processed securely via our payment partners. Refunds are handle
 
         <div className="p-6 border-t border-slate-200 bg-slate-50">
           <div className="flex flex-col sm:flex-row gap-3">
-            <button type="button" onClick={decline} className="flex-1 h-11 border border-slate-300 bg-white text-slate-700 rounded-lg font-bold hover:bg-slate-100 transition-colors flex items-center justify-center gap-2">
-              <X className="h-4 w-4" /> Decline
-            </button>
-            <button type="button" onClick={accept} className="flex-1 h-11 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 transition-colors flex items-center justify-center gap-2">
+            {!declined && (
+              <button
+                type="button"
+                onClick={decline}
+                className="flex-1 h-11 border border-slate-300 bg-white text-slate-700 rounded-lg font-bold hover:bg-slate-100 transition-colors flex items-center justify-center gap-2"
+              >
+                <X className="h-4 w-4" /> Decline
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={accept}
+              className="flex-1 h-11 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 transition-colors flex items-center justify-center gap-2"
+            >
               <Check className="h-4 w-4" /> Accept & Continue
             </button>
           </div>
           <p className="text-xs text-slate-500 text-center mt-3">
-            You must accept the {title} to checkout or sell on Isource.
+            {declined
+              ? "You must accept the Terms & Conditions to continue."
+              : `You must accept the ${title} to checkout or sell on Isource.`}
           </p>
         </div>
       </div>

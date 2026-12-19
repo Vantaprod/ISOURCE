@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import CheckoutClient from "./CheckoutClient";
 import { getPaymentSettings } from "@/lib/payment-settings";
+import { hasAcceptedTerms } from "@/lib/terms";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,10 @@ export default async function CheckoutPage() {
 
   if (!session?.userId) {
     redirect("/login?next=/checkout");
+  }
+
+  if (!(await hasAcceptedTerms())) {
+    redirect("/?terms=required");
   }
 
   const [allProducts, paymentSettings] = await Promise.all([
