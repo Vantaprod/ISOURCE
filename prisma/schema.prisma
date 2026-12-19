@@ -88,6 +88,9 @@ model User {
   id            String          @id @default(cuid())
   email         String          @unique
   emailVerified DateTime?
+  phoneVerifiedAt DateTime?
+  requiresVerification Boolean @default(false)
+  verificationCodes VerificationCode[]
   passwordHash  String?
   name          String?
   phone         String?
@@ -1682,4 +1685,15 @@ model WalletTransaction {
   createdAt   DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+model VerificationCode {
+  id        String    @id @default(cuid())
+  userId    String
+  code      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

@@ -1,27 +1,38 @@
 "use client";
 
 import { Suspense, useActionState, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { loginAction } from "@/app/actions/auth";
 import Link from "next/link";
-import { Loader2, ShoppingBag } from "lucide-react";
+import { Loader2, ShoppingBag, Eye, EyeOff } from "lucide-react";
 
 function LoginInner() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const rawNext = searchParams.get("next");
   const next = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : undefined;
   const isCheckoutFlow = next === "/checkout";
 
   const [state, formAction, isPending] = useActionState(loginAction, null as any);
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (state?.error) setError(state.error);
+
+    if (state?.requiresVerification && state.email) {
+      const qs = new URLSearchParams();
+      qs.set("email", state.email);
+      if (next) qs.set("next", next);
+      router.push(`/verify?${qs.toString()}`);
+      return;
+    }
+
     if (state?.success) {
       const dest = state.redirectTo || next || "/account";
       window.location.href = dest;
     }
-  }, [state, next]);
+  }, [state, next, router]);
 
   const registerHref = next ? `/register?next=${encodeURIComponent(next)}` : "/register";
 
@@ -56,7 +67,23 @@ function LoginInner() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
-              <input type="password" name="password" required className="w-full h-11 border border-slate-300 rounded-lg px-3" placeholder="Password" />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  required
+                  className="w-full h-11 border border-slate-300 rounded-lg px-3 pr-10"
+                  placeholder="Password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
             <button type="submit" disabled={isPending} className="w-full h-11 bg-[#f97316] text-white rounded-lg font-bold hover:bg-orange-600 disabled:opacity-50 flex justify-center items-center">
               {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : isCheckoutFlow ? "Sign In & Continue" : "Sign In"}

@@ -16,10 +16,23 @@ function RegisterInner() {
   const [showToast, setShowToast] = useState(false);
 
   useEffect(() => {
-    if (state?.success) {
+    if (state?.success && state?.requiresVerification) {
+      setShowToast(true);
+      const qs = new URLSearchParams();
+      if (state.email) qs.set("email", state.email);
+      if (next) qs.set("next", next);
+      const timer = setTimeout(() => {
+        window.location.href = `/verify?${qs.toString()}`;
+      }, 900);
+      return () => clearTimeout(timer);
+    }
+
+    if (state?.success && !state?.requiresVerification) {
       setShowToast(true);
       const dest = state.redirectTo || next || "/account";
-      const timer = setTimeout(() => { window.location.href = dest; }, 900);
+      const timer = setTimeout(() => {
+        window.location.href = dest;
+      }, 900);
       return () => clearTimeout(timer);
     }
   }, [state, next]);
@@ -95,6 +108,7 @@ function RegisterInner() {
                   <Phone className="h-5 w-5 text-slate-400" />
                 </div>
                 <input name="phone" type="tel" required className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#f97316]" placeholder="08012345678" />
+                  <p className="mt-1 text-xs text-slate-500">Enter a valid Nigerian number (e.g. 08012345678). A code will be sent to this number and your email.</p>
               </div>
             </div>
 
