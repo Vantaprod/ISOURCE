@@ -45,13 +45,12 @@ export async function loginAction(a: any, b?: any) {
     const isValid = await compare(password, user.passwordHash);
     if (!isValid) return { error: "Invalid password. Please try again." };
 
-    if (user.requiresVerification) {
-      await sendOtpToUser({
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-      });
+    if ((user as any).requiresVerification) {
+      try {
+        await sendOtpToUser({ id: user.id, email: user.email, name: user.name, phone: user.phone });
+      } catch (otpErr) {
+        console.error("OTP send failed on login:", otpErr);
+      }
       return {
         requiresVerification: true,
         email: user.email,
@@ -110,7 +109,7 @@ export async function verifyOtpAction(a: any, b?: any) {
         emailVerified: new Date(),
         phoneVerifiedAt: new Date(),
         requiresVerification: false,
-      },
+      } as any,
     });
 
     const { workspaces, activeWorkspaceId } = buildWorkspaces({
@@ -176,8 +175,12 @@ export async function registerCustomer(a: any, b?: any) {
   const password = formData.get("password") as string | null;
   const safeNext = sanitizeNext(formData.get("next") as string | null);
 
-  if (!name || !email || !password || !rawPhone) return { error: "Please fill in all required fields." };
-  if (password.length < 8) return { error: "Password must be at least 8 characters." };
+  if (!name || !email || !password || !rawPhone) {
+    return { error: "Please fill in all required fields." };
+  }
+  if (password.length < 8) {
+    return { error: "Password must be at least 8 characters." };
+  }
 
   const phone = normalizeNigerianPhone(rawPhone);
   if (!phone) {
@@ -186,7 +189,27 @@ export async function registerCustomer(a: any, b?: any) {
 
   try {
     const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) return { error: "An account with this email already exists." };
+    if (existing) {
+      if ((existing as any).requiresVerification) {
+        try {
+          await sendOtpToUser({
+            id: existing.id,
+            email: existing.email,
+            name: existing.name,
+            phone: existing.phone,
+          });
+        } catch (otpErr) {
+          console.error("Resend OTP for existing unverified user failed:", otpErr);
+        }
+        return {
+          success: true,
+          requiresVerification: true,
+          email: existing.email,
+          message: "We resent a 6-digit verification code to your email and phone.",
+        };
+      }
+      return { error: "An account with this email already exists." };
+    }
 
     const passwordHash = await hash(password, 10);
 
@@ -198,15 +221,19 @@ export async function registerCustomer(a: any, b?: any) {
         passwordHash,
         role: "CUSTOMER",
         requiresVerification: true,
-      },
+      } as any,
     });
 
-    await sendOtpToUser({
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      phone: user.phone,
-    });
+    try {
+      await sendOtpToUser({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+      });
+    } catch (otpErr) {
+      console.error("OTP send after register failed:", otpErr);
+    }
 
     return {
       success: true,
@@ -238,7 +265,9 @@ export async function adminLoginAction(a: any, b?: any) {
     const isValid = await compare(password, user.passwordHash);
     if (!isValid) return { error: "Invalid password. Please try again." };
 
-    if (user.role !== "ADMIN") return { error: "Access denied. This portal is for Isource staff/admin accounts only." };
+    if (user.role !== "ADMIN") {
+      return { error: "Access denied. This portal is for Isource staff/admin accounts only." };
+    }
 
     await createSession({
       userId: user.id,
@@ -270,12 +299,16 @@ export async function vendorLoginAction(a: any, b?: any) {
 
   try {
     const user = await prisma.user.findUnique({ where: { email }, include: { vendor: true } });
-    if (!user || !user.passwordHash) return { error: "Account not found. Please check your email." };
+    if (!user || !user.passwordHash) {
+      return { error: "Account not found. Please check your email." };
+    }
 
     const isValid = await compare(password, user.passwordHash);
     if (!isValid) return { error: "Invalid password. Please try again." };
 
-    if (!user.vendor && user.role !== "VENDOR") return { error: "This is the Seller login. Please use a Seller account." };
+    if (!user.vendor && user.role !== "VENDOR") {
+      return { error: "This is the Seller login. Please use a Seller account." };
+    }
 
     const vendorName = user.vendor?.name || user.name || "My Store";
 
