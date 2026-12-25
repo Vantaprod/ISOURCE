@@ -13,7 +13,7 @@ export const resend = new Resend(cleanResendKey || "re_dummy_key");
 
 const cleanFrom = (
   process.env.EMAIL_FROM ||
-  "Isource <notifications@notifications.isourcemarket.com>"
+  "Isource <notifications@isourcemarket.com>"
 )
   .replace(/[\r\n]+/g, " ")
   .trim();
